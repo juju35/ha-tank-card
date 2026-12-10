@@ -202,6 +202,55 @@ test("translations: every language has every English key, plural forms included"
   assert.equal(Object.keys(tk.TK_I18N).length, 22);
 });
 
+test("the editor sets its schema and labels again once the language's translations are in", () => {
+  // Until its file has loaded, a language is an empty table reading the English texts (scripts/i18n-split.mjs).
+  const tables = [tk.TK_I18N, tk.RC_I18N];
+  const saved = tables.map((t) => ({ ...t.fr }));
+  const label = (lang) => tables[0][lang].ed_language ?? tables[1][lang].ed_language;
+  const fr = saved[0].ed_language ?? saved[1].ed_language;
+  for (const t of tables) {
+    for (const k of Object.keys(t.fr)) delete t.fr[k];
+    Object.setPrototypeOf(t.fr, t.en);
+  }
+  try {
+    const ed = new (tk.customElements.get("tank-card-editor"))();
+    const config = { type: "custom:tank-card", language: "fr" };
+    ed.setConfig(config);
+    ed.hass = makeHass({ now: NOW });
+    const form = ed.children[0];
+    const [schema, computeLabel] = [form.schema, form.computeLabel];
+    assert.equal(computeLabel({ name: "language" }), label("en"));
+    tables.forEach((t, i) => {
+      Object.assign(t.fr, saved[i]);
+    });
+    // The redraw the translations loader asks for once the file is in: the same config again.
+    ed.setConfig(config);
+    assert.notEqual(form.schema, schema);
+    assert.notEqual(form.computeLabel, computeLabel);
+    assert.notEqual(fr, label("en"));
+    assert.equal(form.computeLabel({ name: "language" }), fr);
+    // Nothing new: the form keeps its schema.
+    const again = form.schema;
+    ed.setConfig(config);
+    assert.equal(form.schema, again);
+  } finally {
+    tables.forEach((t, i) => {
+      Object.setPrototypeOf(t.fr, Object.prototype);
+      Object.assign(t.fr, saved[i]);
+    });
+  }
+});
+
+test("charter: no filled button, reading tiles with a 10 px radius", async () => {
+  const card = await make("tank-card", OIL);
+  const css = card.shadowRoot.innerHTML;
+  const rule = (sel) => css.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[.()]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
+  // The big reading opens its entity: plain text, no face.
+  assert.ok(rule(".big"));
+  assert.doesNotMatch(rule(".big"), /background/);
+  assert.match(rule(".xt"), /border-radius: 10px/);
+});
+
 test("the editor writes only what differs from the defaults", () => {
   const ed = new (tk.customElements.get("tank-card-editor"))();
   ed.setConfig({ type: "custom:tank-card" });
