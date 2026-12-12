@@ -496,7 +496,7 @@ class TankCard extends RcCard {
     .rl.ord.end { left: auto !important; right: 0; transform: none; text-align: right; }
     .dl { font-size: 11px; color: var(--secondary-text-color); }
     .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-    .xt { all: unset; cursor: pointer; min-width: 0; border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 5px; box-sizing: border-box;
+    .xt { all: unset; cursor: pointer; min-width: 0; border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 5px; box-sizing: border-box;
           background: var(--secondary-background-color, rgba(127,127,127,.08)); }
     .xt:not([data-id]) { cursor: default; }
     .xh { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--c); }
