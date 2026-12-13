@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7 - 2026-12-13
+
+### Fixes
+- Mini card: `illustration: false` now applies to the collapsed view too. Only the expanded view honoured it: the collapsed card kept the illustrated header. It now shows the plain compact header — the level ring around the tank's badge, the tank's name, the status and the level and days-left chips — and the zoom button works as before.
+
 ## 1.0.6 - 2026-12-10
 
 ### Fixes
