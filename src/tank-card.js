@@ -5,9 +5,11 @@
  */
 
 // The badge's icon of each state (its colour is the stylesheet's).
-const TK_ICONS = { oil: "mdi:storage-tank", propane: "mdi:propane-tank", water: "mdi:water-well", pellets: "mdi:silo" };
+const TK_ICONS = { oil: "mdi:storage-tank", propane: "mdi:propane-tank", water: "mdi:water-well", pellets: "mdi:silo", bottles: "mdi:gas-cylinder" };
 // The colour of what is inside, per type.
-const TK_FILL = { oil: "#d9822b", propane: "#8fb3d1", water: "#3b8fd9", pellets: "#b07a3e" };
+const TK_FILL = { oil: "#d9822b", propane: "#8fb3d1", water: "#3b8fd9", pellets: "#b07a3e", bottles: "#8fb3d1" };
+// Gas bottles (`bottles`): the kilograms of gas in a full bottle (13 kg of butane, the common size in Europe).
+const TK_BOTTLE_KG = 13;
 // Defaults per type: the capacity (litres, kilograms for pellets).
 const TK_CAPACITY = { oil: 1500, propane: 500, water: 5000, pellets: 3000 };
 // One loop of the banner's animation (s): the surface of a liquid sways once.
@@ -22,7 +24,7 @@ const TK_DAY = 24 * 3.6e6;
 // sways a little): heating oil and propane in a tank lying on its two feet, with its filler cap and its gauge, the needle
 // at the level; pellets in a silo standing on its legs, its cone and its outlet under it; rainwater in a ribbed cistern
 // on its slab, the downpipe coming in at its top and its tap at the bottom. By night (the dark theme) the room is darker.
-const tkScene = ({ night, share, type, animate, uid }) => {
+const tkScene = ({ night, share, type, animate, uid, bottles }) => {
   const s = share == null ? 0 : Math.min(1, Math.max(0, share));
   const [wall, joint] = night ? ["#2c3034", "#363a40"] : ["#efe9df", "#ddd5c8"];
   const body = night ? ["#3d444e", "#59616c"] : ["#eef1f4", "#9aa3ae"];
@@ -37,6 +39,41 @@ const tkScene = ({ night, share, type, animate, uid }) => {
     const waves = " t24 0".repeat(Math.ceil((iw + 20) / 24));
     return `<path d="M${ix - 10} ${top} q12 -2.5 24 0${waves} V${bottom + 4} H${ix - 10}Z" fill="${fill}" opacity=".92">${sway}</path>`;
   };
+  if (type === "bottles") {
+    // Gas bottles standing side by side on the floor, each filled to its level (`bottles`: [{ share, role }]): a
+    // cylinder with rounded shoulders, its collar and valve on top, a pigtail hose from each valve to the changeover
+    // valve on the wall, whose indicator is green on the first bottle and red once it has switched to the spare.
+    const list = (bottles || []).slice(0, 3);
+    const n = Math.max(1, list.length);
+    const bw = 30;
+    const gap = 14;
+    const x0 = 200 - 12 - n * bw - (n - 1) * gap;
+    const [y, h] = [26, 54];
+    const shell = (x) => `M${x} ${y + 10} Q${x} ${y} ${x + 8} ${y} H${x + bw - 8} Q${x + bw} ${y} ${x + bw} ${y + 10} V${y + h - 3} Q${x + bw} ${y + h} ${x + bw - 3} ${y + h} H${x + 3} Q${x} ${y + h} ${x} ${y + h - 3}Z`;
+    const valveX = x0 + (n * bw + (n - 1) * gap) / 2;
+    const reserve = !!bottles?.reserve;
+    const bodies = list
+      .map((b, i) => {
+        const x = x0 + i * (bw + gap);
+        const bs = b.share == null ? 0 : Math.min(1, Math.max(0, b.share));
+        const [ix, iw, top, bottom] = [x + 2, bw - 4, y + 2 + (h - 4) * (1 - bs), y + h - 2];
+        const gas = b.share == null ? (night ? "#4a515b" : "#d5dae1") : TK_FILL.bottles;
+        const surface = `<path d="M${ix - 10} ${top} q12 -2 24 0 t24 0 t24 0 V${bottom + 4} H${ix - 10}Z" fill="${gas}" opacity=".92">${
+          animate && b.share != null ? `<animateTransform attributeName="transform" type="translate" values="0 0;-12 0;0 0" dur="${TK_LOOP}s" repeatCount="indefinite"/>` : ""
+        }</path>`;
+        const hose = `<path d="M${x + bw / 2} ${y - 6} C${x + bw / 2} ${y - 16} ${valveX} ${y - 4} ${valveX} 12" stroke="${night ? "#7b8794" : "#59616c"}" stroke-width="2" fill="none"/>`;
+        return `${hose}<defs><clipPath id="tk${uid}b${i}"><path d="${shell(x)}"/></clipPath></defs>
+          <path d="${shell(x)}" fill="${body[0]}" stroke="${body[1]}" stroke-width="2"/>
+          <g clip-path="url(#tk${uid}b${i})">${surface}</g>
+          <rect x="${x + 7}" y="${y - 5}" width="${bw - 14}" height="6" rx="2" fill="${body[1]}"/>
+          <rect x="${x + bw / 2 - 3}" y="${y - 9}" width="6" height="5" rx="1" fill="#7b8794"/>
+          <path d="M${x + 4} ${y + 16} H${x + bw - 4}" stroke="${body[1]}" stroke-width="1" opacity=".6"/>`;
+      })
+      .join("");
+    return `${room}${bodies}
+      <rect x="${valveX - 9}" y="4" width="18" height="11" rx="3" fill="${night ? "#59616c" : "#9aa3ae"}"/>
+      <circle class="valve" cx="${valveX}" cy="9.5" r="3.4" fill="${reserve ? "#e03131" : "#2f9e44"}" stroke="${night ? "#2c3034" : "#fff"}" stroke-width="1"/>`;
+  }
   if (type === "pellets") {
     // The silo: a cylinder with a domed top, its cone and outlet under it, on four legs (two seen).
     const [x, y, w, h] = [96, 6, 44, 48];
@@ -175,8 +212,15 @@ class TankCard extends RcCard {
     if (this._fitFrame) cancelAnimationFrame(this._fitFrame);
   }
 
+  // Gas bottles: their level sensors (`bottles`, the one in service first), at most three.
+  _bottleIds() {
+    const b = this._config.bottles;
+    return (Array.isArray(b) ? b : b ? [b] : []).map((x) => (typeof x === "string" ? x : x?.entity)).filter(Boolean).slice(0, 3);
+  }
+
   _entityId() {
     const c = this._config;
+    if (this._bottleIds().length) return this._bottleIds()[0];
     // Without `entity`: the first tank of the home, looked for again only when the registry changes.
     return c.entity || rcMemo((this._memo ||= {}), "sources", [this._hass.entities], () => tkSources(this._hass))[0];
   }
@@ -186,6 +230,7 @@ class TankCard extends RcCard {
     const h = this._hass;
     const id = this._entityId();
     if (!h?.callWS || !id || this._busy) return;
+    const ids = this._bottleIds().length ? this._bottleIds() : [id];
     this._busy = true;
     const now = Date.now();
     const start = new Date(now);
@@ -193,10 +238,11 @@ class TankCard extends RcCard {
     start.setDate(start.getDate() - 31);
     try {
       const r = await h
-        .callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), end_time: new Date(now).toISOString(), statistic_ids: [id], period: "day", types: ["mean"] })
+        .callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), end_time: new Date(now).toISOString(), statistic_ids: ids, period: "day", types: ["mean"] })
         .catch(() => null);
-      const rows = (r?.[id] || []).map((x) => ({ start: typeof x.start === "number" ? x.start : new Date(x.start).getTime(), mean: Number(x.mean) })).filter((x) => Number.isFinite(x.mean));
-      this._ws = { id, rows, day: new Date(now).toDateString() };
+      const read = (sid) => (r?.[sid] || []).map((x) => ({ start: typeof x.start === "number" ? x.start : new Date(x.start).getTime(), mean: Number(x.mean) })).filter((x) => Number.isFinite(x.mean));
+      const rows = read(id);
+      this._ws = { id, key: ids.join("|"), rows, all: Object.fromEntries(ids.map((sid) => [sid, read(sid)])), day: new Date(now).toDateString() };
     } finally {
       this._busy = false;
     }
@@ -215,6 +261,7 @@ class TankCard extends RcCard {
   // A quantity in litres, or in kilograms (tonnes from 1000 kg) for pellets.
   _qty(v, type) {
     if (v == null) return "—";
+    if (type === "bottles") return `${this._fmt(v, v < 100 ? 1 : 0)} kg`;
     if (type === "pellets") return v >= 1000 ? `${this._fmt(v / 1000, 1)} t` : `${this._fmt(v, 0)} kg`;
     return `${this._fmt(v, 0)} L`;
   }
@@ -227,8 +274,93 @@ class TankCard extends RcCard {
     }
   }
 
+  // Gas bottles: each bottle's gas (kg) and role, the changeover valve, the gas left, the use and when to swap.
+  _collectBottles() {
+    const h = this._hass;
+    const c = this._config;
+    const ids = this._bottleIds();
+    const now = Date.now();
+    const ws = this._ws;
+    // Fetched again when any bottle changes, not only the first.
+    const key = ids.join("|");
+    if (h.callWS && !this._busy && (!ws || ws.key !== key || ws.day !== new Date(now).toDateString())) this._fetch();
+    const size = Number(c.bottle_size) || TK_BOTTLE_KG;
+    const tare = Number(c.tare) || 0;
+    // A reading as kilograms of gas: a share, or a mass (a scale under the bottle: its empty weight `tare` taken off).
+    const kgOf = (id, v) => {
+      if (v == null) return null;
+      const unit = h.states[id]?.attributes?.unit_of_measurement;
+      const kg = { kg: 1, g: 0.001, lb: 0.4536 }[String(unit || "").trim()];
+      const s = kg ? Math.min(1, Math.max(0, (v * kg - tare) / size)) : tkShare(v, unit, { capacity: size });
+      return s == null ? null : s * size;
+    };
+    // The changeover valve: on (or "reserve") once it has switched to the spare bottle (its indicator turns red).
+    const valveSt = c.changeover ? h.states[c.changeover] : undefined;
+    const reserve = valveSt ? ["on", "reserve", "spare", "red", "2", "right"].includes(String(valveSt.state).toLowerCase()) : false;
+    const list = ids.map((id, i) => {
+      const kg = kgOf(id, tkNum(h.states[id]));
+      return { id, n: i + 1, kg, share: kg == null ? null : kg / size };
+    });
+    const live = list.filter((b) => b.share != null);
+    // In service: the spare once the valve has switched, else the first bottle that still holds gas.
+    const service = valveSt ? (reserve && list.length > 1 ? 1 : 0) : Math.max(0, list.findIndex((b) => b.share != null && b.share >= 0.05));
+    for (const b of list) b.role = b.share == null ? "offline" : b.share < 0.05 ? "empty" : b.n - 1 === service ? "service" : "spare";
+    list.reserve = reserve;
+    const capacity = size * list.length;
+    // A bottle that does not answer (a sensor out of range) is left out of the gas left, not the whole card.
+    const volume = live.length ? live.reduce((t, b) => t + b.kg, 0) : null;
+    const share = volume == null ? null : volume / capacity;
+    // The use: `consumption`, else the daily fall of all the bottles' gas together (a swapped bottle is a refill).
+    const all = ws && ws.key === ids.join("|") ? ws.all || {} : {};
+    const starts = (all[ids[0]] || []).map((r) => r.start);
+    const rows = starts
+      .map((start) => {
+        const kgs = ids.map((id) => kgOf(id, (all[id] || []).find((r) => r.start === start)?.mean ?? null));
+        return kgs.every((v) => v != null) ? { start, mean: kgs.reduce((a, b) => a + b, 0) } : null;
+      })
+      .filter(Boolean);
+    const days = tkDays(rows, (v) => v, capacity).slice(-30);
+    const use = tkNum(c.consumption ? h.states[c.consumption] : undefined) ?? tkAverage(days, 14);
+    const week = tkAverage(days, 7);
+    const before = tkAverage(days.slice(0, -7), 7);
+    const daysLeft = use > 0 && volume != null ? volume / use : null;
+    // The bottle in service runs out first: the day to swap it (none once every other bottle is empty).
+    const cur = list[service];
+    const spares = list.some((b) => b.role === "spare");
+    const swapDays = use > 0 && cur?.kg != null && spares ? cur.kg / use : null;
+    const reorder = Math.min(90, Math.max(0, Number(c.reorder_level ?? 25))) / 100;
+    let state;
+    if (!list.length || !live.length) state = list.length ? "offline" : "none";
+    else if (live.every((b) => b.share < 0.05)) state = "empty";
+    else if (reserve || list.some((b) => b.role === "empty") || (list.length === 1 && share <= reorder)) state = "swap";
+    else state = "ok";
+    return {
+      none: state === "none",
+      state,
+      id: ids[0],
+      type: "bottles",
+      name: c.title || this._t("type_bottles"),
+      share,
+      volume,
+      capacity,
+      use,
+      trend: week != null && before ? week / before - 1 : null,
+      daysLeft,
+      orderDays: null,
+      swapDays,
+      delivery: 0,
+      water: false,
+      days,
+      now,
+      useId: c.consumption || null,
+      bottles: list,
+      valve: c.changeover || null,
+    };
+  }
+
   // The tank's level, volume, use and dates.
   _collect() {
+    if (this._bottleIds().length) return this._collectBottles();
     const h = this._hass;
     const c = this._config;
     const id = this._entityId();
@@ -323,7 +455,7 @@ class TankCard extends RcCard {
     const c = this._config;
     const nav = c.navigation_path;
     const night = this._night();
-    const scene = tkScene({ night, share: m.share, type: m.type, animate: this._animate(), uid: this._id() });
+    const scene = tkScene({ night, share: m.share, type: m.type, animate: this._animate(), uid: this._id(), bottles: m.bottles });
     const chip = pill ? `<span class="bpill" title="${rcEsc(pill)}" aria-label="${rcEsc(pill)}"><span class="bdot"></span><span class="bpt">${rcEsc(pill)}</span></span>` : "";
     return `
       <div class="banner${night ? " night" : ""}">
@@ -370,8 +502,24 @@ class TankCard extends RcCard {
     return `<button class="big" data-id="${rcEsc(m.id)}">${label(before)}<b>${rcEsc(this._fmt(n, 0))}</b>${label(after)}${of}</button>`;
   }
 
+  // Gas bottles: a row per bottle (its gas as a small gauge, its role, kilograms and share), then the changeover valve.
+  _bottlesBox(m) {
+    const rows = m.bottles
+      .map((b) => {
+        const pct = b.share == null ? 0 : Math.round(b.share * 100);
+        const role = b.role === "offline" ? this._t("st_offline") : this._t(`b_${b.role}`);
+        return `<button class="bt r-${b.role}" data-id="${rcEsc(b.id)}"><span class="bg"><span style="height:${pct}%"></span></span><span class="bn">${rcEsc(this._t("bottle_n", { n: this._fmt(b.n, 0) }))}</span><span class="br">${rcEsc(role)}</span><span class="bk">${rcEsc(b.kg == null ? "—" : `${this._qty(b.kg, "bottles")} · ${this._fmt(pct, 0)} %`)}</span></button>`;
+      })
+      .join("");
+    const valve = m.valve
+      ? `<button class="vl${m.bottles.reserve ? " on" : ""}" data-id="${rcEsc(m.valve)}"><span class="vd"></span><span>${rcEsc(this._t("valve"))}</span><span class="vs">${rcEsc(m.bottles.reserve ? this._t("valve_reserve") : this._t("valve_main"))}</span></button>`
+      : "";
+    return `<div class="box bx"><div class="rh"><span>${rcEsc(this._t("bottles"))}</span>${m.use != null ? `<span>${rcEsc(this._t("at_use", { v: this._t("per_day", { u: `${this._fmt(m.use, m.use < 10 ? 2 : 0)} kg` }) }))}</span>` : ""}</div>${rows}${valve}</div>`;
+  }
+
   // The runway from today to empty: the day to order by, the delivery time after it.
   _runway(m) {
+    if (m.type === "bottles") return this._bottlesBox(m);
     if (m.daysLeft == null || m.daysLeft <= 0) return `<div class="box hint">${rcEsc(this._t("no_history"))}</div>`;
     const span = Math.max(m.daysLeft, 1);
     const pct = (d) => `${Math.min(100, Math.max(0, (d / span) * 100)).toFixed(1)}%`;
@@ -404,13 +552,22 @@ class TankCard extends RcCard {
   }
 
   _tileRow(m) {
-    const unit = m.type === "pellets" ? "kg" : "L";
+    const unit = m.type === "pellets" || m.type === "bottles" ? "kg" : "L";
     const tile = (icon, label, value, small, sub, id) =>
       `<button class="xt"${id ? ` data-id="${rcEsc(id)}"` : ""}><span class="xh">${tkIcon(TK_SVG[icon])}<span class="xl">${rcEsc(this._t(label))}</span></span><span class="xv">${rcEsc(value)}${small ? `<small>${rcEsc(small)}</small>` : ""}</span>${sub ? `<span class="xs">${rcEsc(sub)}</span>` : ""}</button>`;
     const trend = m.trend != null && Math.round(m.trend * 100) !== 0 ? this._t("vs_week", { v: `${m.trend >= 0 ? "+" : "−"}${this._fmt(Math.abs(m.trend) * 100, 0)} %` }) : "";
     // The use's icon: a flame for a fuel, a drop for rainwater.
     const icon = m.water ? "drop" : "use";
-    const use = m.use != null ? tile(icon, "t_use", this._fmt(m.use, m.use < 10 ? 1 : 0), this._t("per_day", { u: unit }), trend, m.useId) : tile(icon, "t_use", "—", "", "", m.useId);
+    const digits = m.type === "bottles" && m.use < 1 ? 2 : m.use < 10 ? 1 : 0;
+    const use = m.use != null ? tile(icon, "t_use", this._fmt(m.use, digits), this._t("per_day", { u: unit }), trend, m.useId) : tile(icon, "t_use", "—", "", "", m.useId);
+    // Gas bottles: the gas left in all of them, and the day the bottle in service is empty (to swap it).
+    if (m.type === "bottles") {
+      const swap =
+        m.swapDays != null
+          ? tile("date", "t_swap", this._date(m.now + m.swapDays * TK_DAY), "", this._in(m.swapDays))
+          : tile("date", "t_empty", m.daysLeft != null ? this._date(m.now + m.daysLeft * TK_DAY) : "—", "", m.daysLeft != null ? this._in(m.daysLeft) : "");
+      return `<div class="tiles">${tile("level", "t_gas", m.volume == null ? "—" : this._fmt(m.volume, m.volume < 100 ? 1 : 0), "kg", this._t("of_total", { v: this._pct(m), t: this._qty(m.capacity, m.type) }))}${use}${swap}</div>`;
+    }
     const date =
       m.orderDays != null
         ? tile("date", "t_order", this._date(m.now + m.orderDays * TK_DAY), "", this._in(m.orderDays))
@@ -427,7 +584,7 @@ class TankCard extends RcCard {
       .map((d) => {
         const hgt = Math.max(2, Math.round((d.use / max) * 48));
         return d.refill
-          ? `<span class="hb rf" title="${rcEsc(`${this._date(d.t)} · ${this._t("refill")}`)}"></span>`
+          ? `<span class="hb rf" title="${rcEsc(`${this._date(d.t)} · ${this._t(m.type === "bottles" ? "swapped" : "refill")}`)}"></span>`
           : `<span class="hb" style="height:${hgt}px" title="${rcEsc(`${this._date(d.t)} · ${this._qty(d.use, m.type)}`)}"></span>`;
       })
       .join("");
@@ -437,7 +594,7 @@ class TankCard extends RcCard {
   _draw(m) {
     const c = this._config;
     const status = this._t(`st_${m.state === "none" ? "offline" : m.state}`);
-    const parts = [m.state, m.id, m.type, m.share, m.capacity, m.use, m.trend, m.daysLeft, m.orderDays, m.delivery, m.days, new Date(m.now).toDateString(), this._night(), this._dark()];
+    const parts = [m.state, m.id, m.type, m.share, m.capacity, m.use, m.trend, m.daysLeft, m.orderDays, m.delivery, m.days, m.bottles && m.bottles.map((b) => [b.kg, b.role]), m.bottles?.reserve, m.swapDays, new Date(m.now).toDateString(), this._night(), this._dark()];
     if (!this._changed(parts)) return;
     const sub = this._sub(m);
     const subHtml = c.show_subtitle !== false && sub ? `<div class="subt">${sub}</div>` : "";
@@ -465,7 +622,7 @@ class TankCard extends RcCard {
   static styles = `
     :host { --tk-oil: #d9822b; --tk-propane: #8fb3d1; --tk-water: #3b8fd9; --tk-pellets: #b07a3e; --tk-order: #b23a10; }
     ha-card.lvl-ok { --c: #2f9e44; }
-    ha-card.lvl-order_soon, ha-card.lvl-low { --c: #e8590c; }
+    ha-card.lvl-order_soon, ha-card.lvl-low, ha-card.lvl-swap { --c: #e8590c; }
     ha-card.lvl-order_now, ha-card.lvl-empty { --c: var(--rc-alert); }
     ha-card.lvl-offline, ha-card.lvl-none { --c: var(--rc-idle); }
     ha-card.dk { --tk-order: #ff8a65; }
@@ -484,7 +641,7 @@ class TankCard extends RcCard {
     .rh span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .bar { position: relative; height: 24px; border-radius: 12px; --f: var(--tk-oil);
            background: linear-gradient(90deg, var(--f) 0%, color-mix(in srgb, var(--f) 55%, transparent) 70%, color-mix(in srgb, var(--f) 22%, transparent) 100%); }
-    .t-propane { --f: var(--tk-propane); } .t-water { --f: var(--tk-water); } .t-pellets { --f: var(--tk-pellets); } .t-oil { --f: var(--tk-oil); }
+    .t-propane, .t-bottles { --f: var(--tk-propane); } .t-water { --f: var(--tk-water); } .t-pellets { --f: var(--tk-pellets); } .t-oil { --f: var(--tk-oil); }
     .om { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: var(--tk-order); border-radius: 1px; }
     .dz { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--tk-order) 22%, transparent) 0 6px, transparent 6px 12px); }
     .rls { position: relative; height: 32px; margin-top: 6px; font-size: 11px; line-height: 1.3; }
@@ -505,6 +662,25 @@ class TankCard extends RcCard {
     .xv { font-size: 18px; font-weight: 500; line-height: 1.15; color: var(--primary-text-color); overflow-wrap: anywhere; }
     .xv small { font-size: 12px; font-weight: 400; color: var(--secondary-text-color); margin-left: 3px; }
     .xs { font-size: 12px; color: var(--secondary-text-color); }
+    .bx .rh { margin-bottom: 6px; }
+    .bt, .vl { all: unset; cursor: pointer; display: grid; grid-template-columns: 14px minmax(0, auto) 1fr auto; align-items: center; gap: 4px 10px; width: 100%;
+               box-sizing: border-box; padding: 6px 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.15)); min-width: 0; }
+    .bt:first-of-type { border-top: 0; }
+    .bt:focus-visible, .vl:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .bg { position: relative; width: 12px; height: 22px; border-radius: 5px 5px 3px 3px; box-sizing: border-box; overflow: hidden;
+          border: 1.5px solid color-mix(in srgb, var(--secondary-text-color) 60%, transparent); display: flex; align-items: flex-end; }
+    .bg > span { display: block; width: 100%; background: var(--tk-propane); }
+    .r-empty .bg > span { background: var(--rc-alert); }
+    .bn { font-size: 14px; font-weight: 500; white-space: nowrap; }
+    .br { justify-self: start; font-size: 11px; font-weight: 500; line-height: 16px; padding: 1px 8px; border-radius: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+          color: color-mix(in srgb, var(--k, var(--rc-idle)) 55%, var(--primary-text-color)); background: color-mix(in srgb, var(--k, var(--rc-idle)) 16%, transparent); }
+    .r-service { --k: #2f9e44; } .r-empty { --k: var(--rc-alert); } .r-spare { --k: #1c7ed6; }
+    .bk { font-size: 13px; color: var(--secondary-text-color); white-space: nowrap; }
+    .vl { grid-template-columns: 14px auto 1fr; font-size: 13px; }
+    .vd { width: 10px; height: 10px; margin-left: 1px; border-radius: 50%; background: #2f9e44; box-shadow: 0 0 0 2px color-mix(in srgb, #2f9e44 25%, transparent); }
+    .vl.on .vd { background: #e03131; box-shadow: 0 0 0 2px color-mix(in srgb, #e03131 25%, transparent); }
+    .vs { justify-self: end; text-align: right; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .vl.on .vs { color: color-mix(in srgb, #e03131 60%, var(--primary-text-color)); font-weight: 500; }
     .hbs { display: flex; align-items: flex-end; gap: 2px; height: 52px; }
     .hb { flex: 1 1 0; min-width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--f) 70%, transparent); }
     .hb.rf { height: 52px; background: repeating-linear-gradient(0deg, color-mix(in srgb, #2f9e44 45%, transparent) 0 4px, transparent 4px 8px); }
@@ -513,6 +689,7 @@ class TankCard extends RcCard {
       .big .of { margin-left: 0; width: 100%; }
       .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .tiles > :nth-child(3) { grid-column: 1 / -1; }
+      .bt { grid-template-columns: 14px minmax(0, 1fr) auto; } .bt .bk { grid-column: 2 / -1; }
     }
     /* Illustrated header (banner): 90 px, edge to edge, the title on the boiler room's wall, the tank at the right,
        a 10 px concrete strip at the bottom. The badge's icon is in the state's colour, grey when idle, by day and night. */
@@ -600,6 +777,10 @@ const tkSchema = (booleans) => (lang) => [
   { name: "delivery_days", selector: { number: { min: 0, max: 60, step: 1, mode: "box" } } },
   { name: "consumption", selector: { entity: { domain: "sensor" } } },
   { name: "days_left", selector: { entity: { domain: "sensor" } } },
+  { name: "bottles", selector: { entity: { domain: "sensor", multiple: true } } },
+  { name: "bottle_size", selector: { number: { min: 1, max: 100, step: 0.5, mode: "box", unit_of_measurement: "kg" } } },
+  { name: "tare", selector: { number: { min: 0, max: 100, step: 0.1, mode: "box", unit_of_measurement: "kg" } } },
+  { name: "changeover", selector: { entity: { domain: ["binary_sensor", "sensor", "input_boolean", "switch"] } } },
   ...rcBooleans(...booleans),
   {
     name: "illustration_theme",
@@ -608,7 +789,7 @@ const tkSchema = (booleans) => (lang) => [
   ...rcAdvanced(TK_I18N, lang, "language"),
 ];
 
-const TK_HELPERS = ["entity", "title", "capacity", "height", "reorder_level", "delivery_days", "consumption", "days_left", "zoom", "language"];
+const TK_HELPERS = ["entity", "title", "capacity", "height", "reorder_level", "delivery_days", "consumption", "days_left", "bottles", "bottle_size", "tare", "changeover", "zoom", "language"];
 
 const TankCardEditor = rcEditor({
   card: TankCard,
