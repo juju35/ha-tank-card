@@ -334,3 +334,25 @@ test("gas bottles: a scale's weight less the empty bottle, and every bottle empt
   const empty = await make("tank-card", BOTTLES, bottlesHass({ first: "2", second: "1", valve: "on" }));
   assert.equal(empty._collect().state, "empty");
 });
+
+test("gas bottles: a bottle that does not answer is left out, and a new second bottle fetches the history again", async () => {
+  const h = bottlesHass();
+  h.states["sensor.bottle_2"] = { entity_id: "sensor.bottle_2", state: "unavailable", attributes: { unit_of_measurement: "%" } };
+  const card = await make("tank-card", BOTTLES, h);
+  const m = card._collect();
+  assert.equal(m.state, "ok");
+  assert.equal(Math.round(m.volume * 10) / 10, 3.9, "the first bottle alone");
+  assert.deepEqual(json(m.bottles.map((b) => b.role)), ["service", "offline"]);
+  assert.match(card.shadowRoot.innerHTML, /Bottle 2<\/span><span class="br">Unavailable/);
+  const calls = [];
+  const w = bottlesHass();
+  w.callWS = async (msg) => {
+    calls.push(msg.statistic_ids);
+    return {};
+  };
+  const two = await make("tank-card", { ...BOTTLES, bottles: ["sensor.bottle_1"] }, w);
+  two.setConfig({ type: "custom:tank-card", ...BOTTLES });
+  two.hass = w;
+  await settle();
+  assert.deepEqual(json(calls.at(-1)), ["sensor.bottle_1", "sensor.bottle_2"]);
+});

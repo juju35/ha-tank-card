@@ -242,7 +242,7 @@ class TankCard extends RcCard {
         .catch(() => null);
       const read = (sid) => (r?.[sid] || []).map((x) => ({ start: typeof x.start === "number" ? x.start : new Date(x.start).getTime(), mean: Number(x.mean) })).filter((x) => Number.isFinite(x.mean));
       const rows = read(id);
-      this._ws = { id, rows, all: Object.fromEntries(ids.map((sid) => [sid, read(sid)])), day: new Date(now).toDateString() };
+      this._ws = { id, key: ids.join("|"), rows, all: Object.fromEntries(ids.map((sid) => [sid, read(sid)])), day: new Date(now).toDateString() };
     } finally {
       this._busy = false;
     }
@@ -281,7 +281,9 @@ class TankCard extends RcCard {
     const ids = this._bottleIds();
     const now = Date.now();
     const ws = this._ws;
-    if (h.callWS && !this._busy && (!ws || ws.id !== ids[0] || ws.day !== new Date(now).toDateString())) this._fetch();
+    // Fetched again when any bottle changes, not only the first.
+    const key = ids.join("|");
+    if (h.callWS && !this._busy && (!ws || ws.key !== key || ws.day !== new Date(now).toDateString())) this._fetch();
     const size = Number(c.bottle_size) || TK_BOTTLE_KG;
     const tare = Number(c.tare) || 0;
     // A reading as kilograms of gas: a share, or a mass (a scale under the bottle: its empty weight `tare` taken off).
@@ -302,13 +304,14 @@ class TankCard extends RcCard {
     const live = list.filter((b) => b.share != null);
     // In service: the spare once the valve has switched, else the first bottle that still holds gas.
     const service = valveSt ? (reserve && list.length > 1 ? 1 : 0) : Math.max(0, list.findIndex((b) => b.share != null && b.share >= 0.05));
-    for (const b of list) b.role = b.share != null && b.share < 0.05 ? "empty" : b.n - 1 === service ? "service" : "spare";
+    for (const b of list) b.role = b.share == null ? "offline" : b.share < 0.05 ? "empty" : b.n - 1 === service ? "service" : "spare";
     list.reserve = reserve;
     const capacity = size * list.length;
-    const volume = live.length === list.length ? live.reduce((t, b) => t + b.kg, 0) : null;
+    // A bottle that does not answer (a sensor out of range) is left out of the gas left, not the whole card.
+    const volume = live.length ? live.reduce((t, b) => t + b.kg, 0) : null;
     const share = volume == null ? null : volume / capacity;
     // The use: `consumption`, else the daily fall of all the bottles' gas together (a swapped bottle is a refill).
-    const all = ws && ws.id === ids[0] ? ws.all || {} : {};
+    const all = ws && ws.key === ids.join("|") ? ws.all || {} : {};
     const starts = (all[ids[0]] || []).map((r) => r.start);
     const rows = starts
       .map((start) => {
@@ -328,8 +331,7 @@ class TankCard extends RcCard {
     const reorder = Math.min(90, Math.max(0, Number(c.reorder_level ?? 25))) / 100;
     let state;
     if (!list.length || !live.length) state = list.length ? "offline" : "none";
-    else if (volume == null) state = "offline";
-    else if (share < 0.05 / list.length || live.every((b) => b.share < 0.05)) state = "empty";
+    else if (live.every((b) => b.share < 0.05)) state = "empty";
     else if (reserve || list.some((b) => b.role === "empty") || (list.length === 1 && share <= reorder)) state = "swap";
     else state = "ok";
     return {
@@ -505,7 +507,7 @@ class TankCard extends RcCard {
     const rows = m.bottles
       .map((b) => {
         const pct = b.share == null ? 0 : Math.round(b.share * 100);
-        const role = b.share == null ? this._t("st_offline") : this._t(`b_${b.role}`);
+        const role = b.role === "offline" ? this._t("st_offline") : this._t(`b_${b.role}`);
         return `<button class="bt r-${b.role}" data-id="${rcEsc(b.id)}"><span class="bg"><span style="height:${pct}%"></span></span><span class="bn">${rcEsc(this._t("bottle_n", { n: this._fmt(b.n, 0) }))}</span><span class="br">${rcEsc(role)}</span><span class="bk">${rcEsc(b.kg == null ? "—" : `${this._qty(b.kg, "bottles")} · ${this._fmt(pct, 0)} %`)}</span></button>`;
       })
       .join("");
