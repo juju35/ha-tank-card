@@ -283,3 +283,54 @@ test("the editor writes only what differs from the defaults", () => {
   assert.deepEqual(json(out), { type: "custom:tank-card", entity: "sensor.oilfox_fill_level" });
   assert.ok(midnight(NOW) < NOW);
 });
+
+// Gas bottles: two 13 kg bottles in %, the changeover valve as a binary sensor.
+const bottlesHass = ({ first = "30", second = "100", valve = "off" } = {}) =>
+  makeHass({
+    now: NOW,
+    ws: false,
+    states: {
+      "sensor.bottle_1": { entity_id: "sensor.bottle_1", state: first, attributes: { unit_of_measurement: "%" } },
+      "sensor.bottle_2": { entity_id: "sensor.bottle_2", state: second, attributes: { unit_of_measurement: "%" } },
+      "binary_sensor.changeover": { entity_id: "binary_sensor.changeover", state: valve, attributes: {} },
+      "sensor.gas_use": { entity_id: "sensor.gas_use", state: "0.4", attributes: { unit_of_measurement: "kg" } },
+    },
+  });
+const BOTTLES = { bottles: ["sensor.bottle_1", "sensor.bottle_2"], changeover: "binary_sensor.changeover", consumption: "sensor.gas_use" };
+
+test("gas bottles: the gas left in kg, the bottle in service and the spare, the day to swap", async () => {
+  const card = await make("tank-card", BOTTLES, bottlesHass());
+  const m = card._collect();
+  assert.equal(m.type, "bottles");
+  assert.equal(m.state, "ok");
+  assert.equal(Math.round(m.volume * 10) / 10, 16.9, "3.9 kg + 13 kg");
+  assert.deepEqual(json(m.bottles.map((b) => b.role)), ["service", "spare"]);
+  assert.equal(Math.round(m.swapDays), 10, "3.9 kg at 0.4 kg a day");
+  const html = card.shadowRoot.innerHTML;
+  assert.match(html, /Gas bottles/);
+  assert.match(html, /Bottle 1<\/span><span class="br">In service/);
+  assert.match(html, /Bottle 2<\/span><span class="br">Spare/);
+  assert.match(html, /On the first bottle/);
+  assert.match(html, /Swap by/);
+});
+
+test("gas bottles: the valve on the spare asks to swap the empty bottle", async () => {
+  const card = await make("tank-card", BOTTLES, bottlesHass({ first: "0", second: "80", valve: "on" }));
+  const m = card._collect();
+  assert.equal(m.state, "swap");
+  assert.deepEqual(json(m.bottles.map((b) => b.role)), ["empty", "service"]);
+  assert.equal(m.swapDays, null, "no spare left: the empty day instead");
+  const html = card.shadowRoot.innerHTML;
+  assert.match(html, /Swap a bottle/);
+  assert.match(html, /vl on/);
+  assert.match(html, /On the spare: swap the empty bottle/);
+});
+
+test("gas bottles: a scale's weight less the empty bottle, and every bottle empty", async () => {
+  const h = bottlesHass();
+  h.states["sensor.bottle_1"] = { entity_id: "sensor.bottle_1", state: "20.5", attributes: { unit_of_measurement: "kg" } };
+  const card = await make("tank-card", { ...BOTTLES, bottles: ["sensor.bottle_1"], changeover: undefined, tare: 14.5, bottle_size: 13 }, h);
+  assert.equal(card._collect().volume, 6, "20.5 kg on the scale, 14.5 kg empty");
+  const empty = await make("tank-card", BOTTLES, bottlesHass({ first: "2", second: "1", valve: "on" }));
+  assert.equal(empty._collect().state, "empty");
+});

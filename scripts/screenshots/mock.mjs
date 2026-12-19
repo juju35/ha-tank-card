@@ -44,7 +44,35 @@ export const pageScript = () => `(() => {
   };
 })();`;
 
+// Gas bottles: two 13 kg butane bottles on a changeover valve, read in % (Mopeka sensors), 0.32 kg of gas a day.
+// bottles — the first bottle in service at 30 %, the spare full; bottles_swap — the first ran out on the 25th day, the
+// valve switched to the spare (its indicator red), which already gave some gas.
+const bottleScene = (s) => {
+  const swap = s.scene === "bottles_swap";
+  // The gas used since the first day (kg): a little noise, the same at every run.
+  const used = (i) => (swap ? 5 : 0) + Array.from({ length: i }, (_, k) => 0.32 * (1 + 0.15 * Math.sin((k + 1) * 1.7))).reduce((x, y) => x + y, 0);
+  const kg = (i) => [Math.max(0, 13 - used(i)), 13 - Math.max(0, used(i) - 13)];
+  const ids = ["sensor.gas_bottle_1_level", "sensor.gas_bottle_2_level"];
+  const pct = (v) => Math.round((v / 13) * 1000) / 10;
+  const last = kg(30);
+  const states = Object.fromEntries(ids.map((id, i) => [id, st(id, String(pct(last[i])), { unit_of_measurement: "%", friendly_name: `Gas bottle ${i + 1} level`, state_class: "measurement" })]));
+  states["binary_sensor.gas_changeover"] = st("binary_sensor.gas_changeover", swap ? "on" : "off", { friendly_name: "Gas changeover valve" });
+  const rows = (i) => Array.from({ length: 31 }, (_, k) => ({ start: day(k - 30), end: day(k - 29), mean: pct(kg(k)[i]) }));
+  return {
+    hass: {
+      language: "en",
+      locale: { language: "en" },
+      entities: Object.fromEntries(ids.map((id) => [id, { entity_id: id, platform: "mopeka", device_id: id }])),
+      states,
+      __ws: { stats: { [ids[0]]: rows(0), [ids[1]]: rows(1) } },
+    },
+    config: { bottles: ids, changeover: "binary_sensor.gas_changeover", ...s.config },
+    open: s.open,
+  };
+};
+
 export const setup = (s) => {
+  if (s.scene?.startsWith("bottles")) return bottleScene(s);
   const v = SCENES[s.scene];
   const q = series(v);
   const now = v.noHistory ? v.start : q.at(-1);

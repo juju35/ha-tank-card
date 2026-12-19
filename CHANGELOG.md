@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 - 2026-12-19
+
+### Features
+- **Gas bottles** (`bottles`): butane and propane bottles side by side, up to three, each filled to its level in the header and joined to the **changeover valve**, whose indicator turns red once it has switched to the spare (`changeover`). A row per bottle — in service, spare or empty, its kilograms and share —, the gas left in all of them, the **autonomy** at the current use and the day to swap the bottle in service; *Swap a bottle* once the valve is on the spare or a bottle is empty. A bottle is read in % or weighed by a scale (`tare`: its empty weight, taken off); `bottle_size` sets the gas of a full bottle (13 kg by default). In the visual editor and in every language.
+
 ## 1.0.7 - 2026-12-13
 
 ### Fixes

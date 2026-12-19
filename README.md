@@ -41,6 +41,7 @@ An illustrated Lovelace card for **tank levels** — heating oil, propane, rainw
 - **Last 30 days**: the use of each day, the refills marked
 - **Any level sensor**: a share in %, a volume (L, m³, gal), a mass (kg, t, lb) or the distance from the top of the tank to the surface (cm, mm, m, in) with `height`
 - **Heating oil, propane, rainwater or pellets** (`tank_type`, else from the sensor's name, platform and unit: a mass is pellets; *propane*, *LPG*, *GPL* or *Mopeka* is propane, never a mere *gas*), each with its colour, its default capacity and its own tank in the header: a tank on its feet with its gauge for oil and propane, a silo for pellets, a cistern for rainwater
+- **Gas bottles** (butane or propane, `bottles`): up to three bottles side by side in the header, each filled to its level, joined to the **changeover valve** whose indicator turns red once it has switched to the spare; a row per bottle (in service, spare or empty, its kilograms and share), the gas left in all of them, the **autonomy** and the day to swap the bottle in service. A bottle read in %, or weighed by a scale (`tare`, its empty weight, taken off); *Swap a bottle* once the valve is on the spare or a bottle is empty
 - **The use**: a daily use sensor (`consumption`), else the recorder's daily statistics of the level over 30 days (a rise of more than 3 % of the tank is a refill, not a use); the integration's own days left (`days_left`, OilFox's) wins when set
 - **Status**: good, order soon (the order day within 14 days), order now (at the reorder level, or the order day reached), almost empty (under 5 %); rainwater: good or running low
 - **Illustrated header**: the tank lying in its boiler room, filled to its level with what it holds, its gauge's needle at the level, the surface of a liquid swaying; the dark theme darkens the room
@@ -112,6 +113,14 @@ tank_type: water
 capacity: 5000
 height: 200
 
+# Two butane bottles on a changeover valve, the one in service first
+type: custom:tank-card
+bottles:
+  - sensor.gas_bottle_1_level
+  - sensor.gas_bottle_2_level
+bottle_size: 13
+changeover: binary_sensor.gas_changeover_valve
+
 # Two lines on a phone dashboard
 type: custom:tank-mini-card
 entity: sensor.propane_tank_level
@@ -132,6 +141,10 @@ capacity: 500
 | `delivery_days` | number | `7` | Days between the order and the delivery |
 | `consumption` | string | | A sensor of the use per day (else from the level's history) |
 | `days_left` | string | | The integration's own days left (OilFox) |
+| `bottles` | list | | Gas bottles: their level sensors (% or kg), the one in service first (at most three); replaces `entity` |
+| `bottle_size` | number | `13` | Gas bottles: kilograms of gas in a full bottle (13 for butane, 10.5 or 11 for propane) |
+| `tare` | number | `0` | Gas bottles: the empty bottle's weight (kg), taken off a scale that weighs the whole bottle |
+| `changeover` | string | | Gas bottles: the changeover valve's sensor, `on` once it has switched to the spare bottle (else the first bottle with gas is in service) |
 | `show_history` | boolean | `true` | The last 30 days |
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
 | `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
@@ -156,6 +169,11 @@ capacity: 500
 | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-history.png" alt="No history yet" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-narrow.png" alt="Narrow" width="300"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-history-dark.png" alt="No history yet, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-narrow-dark.png" alt="Narrow, dark" width="300"> |
 
+| Gas bottles | Valve on the spare |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-bottles.png" alt="Gas bottles" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-bottles_swap.png" alt="Gas bottles, valve on the spare" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-bottles-dark.png" alt="Gas bottles, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-bottles_swap-dark.png" alt="Gas bottles, valve on the spare, dark" width="400"> |
+
 **Liquid animation**: the surface of a liquid sways a little in the tank (pellets do not move; still with `animations: false`, or when the system asks for reduced motion).
 
 | Light | Dark |
@@ -164,16 +182,17 @@ capacity: 500
 
 ### Tank mini
 
-| Heating oil | Pellets, order now | Zoomed in |
-|---|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-oil.png" alt="Mini, heating oil" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-pellets.png" alt="Mini, pellets" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-zoom.png" alt="Mini, zoomed in" width="400"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-oil-dark.png" alt="Mini, heating oil, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-pellets-dark.png" alt="Mini, pellets, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-zoom-dark.png" alt="Mini, zoomed in, dark" width="400"> |
+| Heating oil | Pellets, order now | Zoomed in | Gas bottles |
+|---|---|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-oil.png" alt="Mini, heating oil" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-pellets.png" alt="Mini, pellets" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-zoom.png" alt="Mini, zoomed in" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-bottles.png" alt="Mini, gas bottles" width="320"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-oil-dark.png" alt="Mini, heating oil, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-pellets-dark.png" alt="Mini, pellets, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-zoom-dark.png" alt="Mini, zoomed in, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-tank-card/main/screenshots/tank-mini-bottles-dark.png" alt="Mini, gas bottles, dark" width="320"> |
 
 ## How it works
 
 - **Tank**: `entity`, else the first sensor named like a tank level (*tank*, *cuve*, *silo*, *OilFox*, *Mopeka*, *level*…) in %, L, m³, gal, kg, t, cm or mm (exactly), not a battery or a signal
 - **Level**: % as is; a volume or a mass against `capacity`; a distance from the top against `height` (the air above the surface)
 - **Use**: `consumption`, else the average daily fall of the level over the last 14 days without a refill, from the recorder's daily means (`recorder/statistics_during_period`, period `day`) over 31 days, fetched at first, every hour and on a new day; the level sensor needs a `state_class` for the recorder to keep its statistics
+- **Gas bottles**: each reading as kilograms of gas (a share of `bottle_size`, or a mass less `tare`); the use from all the bottles' daily statistics added up (a swapped bottle counts as a refill); the day to swap is when the bottle in service is empty at that use
 - **Days left**: `days_left`, else the quantity left divided by the use
 - **Order by**: the earlier of the day the delivery time before the tank is empty and the day the level reaches `reorder_level`; no order for rainwater
 - **Refresh**: the card redraws on each change of its sensors; the level's history is fetched again every hour and on a new day
