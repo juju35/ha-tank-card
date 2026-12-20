@@ -110,7 +110,7 @@ export const load = ({ now } = {}) => {
   const code = [read("shared"), ...cards.map((c) => `{\n${read(c)}}\n`)].join("\n");
   return vm.runInContext(
     `${code}
-    ({ RcCard, RC_I18N, TK_I18N, rcLang, tkShare, tkType, tkSources, tkDays, tkAverage, customElements, window,
+    ({ RcCard, RC_I18N, TK_I18N, rcLang, tkShare, tkType, tkSources, tkDays, tkAverage, tkInflowDays, tkFillDays, tkMidnight, tkDayKey, tkEmptiedAt, customElements, window,
        cards: Object.fromEntries(${JSON.stringify([...cards, "tank-mini-card"])}.map((t) => [t, customElements.get(t)])) })`,
     ctx,
   );
