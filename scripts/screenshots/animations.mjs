@@ -87,7 +87,7 @@ const browser = await launch();
 for (const theme of ["light", "dark"]) {
   const dark = theme === "dark";
   const suffix = dark ? "-dark" : "";
-  for (const [tag, name, scene] of [["tank-card", "tank-liquid", "oil"]]) {
+  for (const [tag, name, scene] of [["tank-card", "tank-liquid", "oil"], ["tank-card", "tank-septic", "septic"]]) {
     const { hass, config } = setup({ scene, theme });
     const page = await openPage(browser, { theme, width: WIDTH, icons: iconsFor([]), label: `${name}${suffix}`, ws: pageScript() });
     await mountCard(page, { tag, hass, config, dark });

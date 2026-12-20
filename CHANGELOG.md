@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 - 2026-12-20
+
+### Features
+- **Septic tank** (`tank_type: septic`): the tank buried in the garden under the house's wall, its two lids on the lawn, the sludge at the bottom and the liquid above it to its level, the dashed « full » line turning red near full. The **days to emptying**, the **runway to full** with the emptying company's delay (`delivery_days`) hatched from the « Book by » mark to full, its level, the water in a day and the day it was last emptied, the last 30 days of water into it, and two buttons: **Tank emptied** (sets `last_emptied` to today, or presses it) and **Book the emptying** (runs `book_action`). Without a level sensor, its level is estimated from the **water meter** (`water_meter`) since `last_emptied`, less the meters of `exclude` (garden tap, pool), in Home Assistant's time zone. Mini card: the level as a ring around the badge, the level and the days to emptying. In the visual editor and in every language.
+
 ## 1.1.0 - 2026-12-19
 
 ### Features

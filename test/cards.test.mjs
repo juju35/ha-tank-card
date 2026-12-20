@@ -356,3 +356,115 @@ test("gas bottles: a bottle that does not answer is left out, and a new second b
   await settle();
   assert.deepEqual(json(calls.at(-1)), ["sensor.bottle_1", "sensor.bottle_2"]);
 });
+
+// ── Septic tank ──────────────────────────────────────────────────────────────
+// A septic tank read from the house's water meter: 300 L a day into it, the garden tap's 40 L a day left out, emptied 9
+// days ago (an input_datetime).
+const SEPTIC = { tank_type: "septic", water_meter: "sensor.water_meter", exclude: ["sensor.garden_tap"], last_emptied: "input_datetime.septic_emptied", capacity: 3000, book_action: "script.book_septic" };
+const septicHass = ({ emptiedDaysAgo = 9, perDay = 340, garden = 40, emptied = true } = {}) => {
+  const hass = makeHass({ now: NOW });
+  const since = midnight(NOW, -emptiedDaysAgo);
+  hass.states["sensor.water_meter"] = { entity_id: "sensor.water_meter", state: "1234.5", attributes: { unit_of_measurement: "m³", device_class: "water", state_class: "total_increasing", friendly_name: "Water meter" } };
+  hass.states["sensor.garden_tap"] = { entity_id: "sensor.garden_tap", state: "88.1", attributes: { unit_of_measurement: "m³", device_class: "water" } };
+  if (emptied) {
+    const d = new Date(since);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    hass.states["input_datetime.septic_emptied"] = { entity_id: "input_datetime.septic_emptied", state: key, attributes: { has_date: true, has_time: false } };
+  }
+  hass.states["script.book_septic"] = { entity_id: "script.book_septic", state: "off", attributes: {} };
+  hass.callWS = async (msg) => {
+    hass.ws.push(msg);
+    if (msg.type !== "recorder/statistics_during_period") return null;
+    const start = Date.parse(msg.start_time);
+    const rows = (v) => {
+      const out = [];
+      for (let t = midnight(start); t < NOW; t = midnight(t, 1)) out.push({ start: t, end: midnight(t, 1), change: v });
+      return out;
+    };
+    return { "sensor.water_meter": rows(perDay), "sensor.garden_tap": rows(garden) };
+  };
+  return hass;
+};
+
+test("septic: the type from the name, the days in Home Assistant's zone, the water in a day less the garden tap", () => {
+  const h = makeHass({ now: NOW });
+  h.states["sensor.septic_tank_level"] = { entity_id: "sensor.septic_tank_level", state: "40", attributes: { unit_of_measurement: "%", friendly_name: "Septic tank water level" } };
+  assert.equal(tk.tkType(h, "sensor.septic_tank_level"), "septic", "a septic tank, not rainwater");
+  assert.equal(new Date(tk.tkMidnight("2026-03-18", "Europe/Paris")).toISOString(), "2026-03-17T23:00:00.000Z");
+  assert.equal(new Date(tk.tkMidnight("2026-07-01", "Pacific/Auckland")).toISOString(), "2026-06-30T12:00:00.000Z");
+  assert.equal(tk.tkDayKey(Date.UTC(2026, 2, 17, 23, 30), "Europe/Paris"), "2026-03-18");
+  const t0 = Date.UTC(2026, 10, 1);
+  const days = tk.tkInflowDays({ a: [{ start: t0, change: 300 }, { start: t0 + 864e5, change: 280 }], b: [{ start: t0, change: 40 }, { start: t0 + 864e5, change: 400 }] }, "a", ["b"], t0 + 864e5);
+  assert.deepEqual(json(days.map((d) => [d.use, d.refill, d.after])), [[260, false, false], [0, true, true]], "never below 0; the emptying day marked");
+  const fill = tk.tkFillDays([{ mean: 10 }, { mean: 14 }, { mean: 2 }], (v) => v * 100, 3000);
+  assert.deepEqual(json(fill.map((d) => [d.use, d.refill])), [[400, false], [0, true]], "a rise is the water in, a big fall an emptying");
+  assert.equal(tk.tkEmptiedAt(h, "2026-03-18", "Europe/Paris"), tk.tkMidnight("2026-03-18", "Europe/Paris"), "a date in the config");
+  assert.equal(tk.tkEmptiedAt(h, "input_datetime.missing", undefined), null);
+});
+
+test("septic: from the water meter — the level since it was emptied, the days to emptying, the runway to full and its buttons", async () => {
+  const hass = septicHass();
+  const card = await make("tank-card", { ...SEPTIC, capacity: 3300 }, hass);
+  const req = hass.ws.find((m) => m.type === "recorder/statistics_during_period");
+  assert.deepEqual(json(req.statistic_ids), ["sensor.water_meter", "sensor.garden_tap"]);
+  assert.deepEqual(json(req.types), ["change"]);
+  assert.deepEqual(json(req.units), { volume: "L" });
+  const m = card._items;
+  assert.equal(m.type, "septic");
+  assert.equal(Math.round(m.volume), 10 * 300, "the emptying day and the nine after it, 300 L each");
+  assert.equal(Math.round(m.use), 300);
+  assert.equal(Math.round(m.daysLeft), 1, "(3300 − 3000) / 300");
+  assert.equal(m.state, "book_now");
+  const html = card.shadowRoot.innerHTML;
+  assert.match(html, /<div class="title">Septic tank<\/div>/);
+  assert.match(html, /<span class="bpt">Book now<\/span>/);
+  assert.match(html, /days? to emptying/);
+  assert.match(html, /Runway to full/);
+  assert.match(html, /Into the tank · 30 days/);
+  assert.match(html, /<span class="xl">Inflow<\/span>/);
+  assert.match(html, /<span class="xl">Emptied<\/span>/);
+  assert.match(html, /estimated/);
+  assert.match(html, /9 days ago/);
+  assert.match(html, /from the water meter/);
+  assert.match(html, /class="sz" style="left:([\d.]+)%;right:0"><\/span><span class="sm" style="left:\1%"/, "the delay hatched from the Book by mark to full");
+  assert.match(html, /Hatched: the 7 days the emptying company needs/);
+  assert.match(html, /fills ≈ 300 L\/day/);
+  assert.match(html, /<div class="subt">3,000 of 3,300 L<\/div>/);
+  assert.match(html, /class="full high"/, "nearly full: the dashed line turns red");
+  assert.match(html, /data-act="emptied"/);
+  assert.match(html, /data-act="book"/);
+  // The buttons: the helper set to today, the script run.
+  const buttons = ["emptied", "book"].map((act) => ({ dataset: { act }, addEventListener(_t, fn) { this.fn = fn; } }));
+  card.shadowRoot.querySelectorAll = (s) => (s === ".act[data-act]" ? buttons : []);
+  card._bindAfter(card.shadowRoot);
+  for (const b of buttons) b.fn();
+  const d = new Date(NOW);
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  assert.deepEqual(json(hass.calls), [
+    ["input_datetime", "set_datetime", { entity_id: "input_datetime.septic_emptied", date: today }],
+    ["script", "turn_on", { entity_id: "script.book_septic" }],
+  ]);
+});
+
+test("septic: good with room left, no emptying date set, a level sensor's rises, escaped names", async () => {
+  const good = await make("tank-card", { ...SEPTIC, capacity: 30000 }, septicHass({ emptiedDaysAgo: 3 }));
+  assert.equal(good._items.state, "ok");
+  assert.match(good.shadowRoot.innerHTML, /class="full"/);
+  const none = await make("tank-card", SEPTIC, septicHass({ emptied: false }));
+  assert.equal(none._items.state, "no_emptied");
+  assert.match(none.shadowRoot.innerHTML, /Set when the tank was last emptied/);
+  const h = makeHass({ now: NOW });
+  h.states["sensor.septic_level"] = { entity_id: "sensor.septic_level", state: "50", attributes: { unit_of_measurement: "%", friendly_name: "Septic level" } };
+  const lvl = await make("tank-card", { entity: "sensor.septic_level", tank_type: "septic", capacity: 3000, title: '<img src=x onerror="1">' }, h);
+  assert.equal(lvl._items.type, "septic");
+  assert.equal(Math.round(lvl._items.volume), 1500);
+  assert.doesNotMatch(lvl.shadowRoot.innerHTML, /<img src=x/);
+  assert.match(lvl.shadowRoot.innerHTML, /&lt;img src=x/);
+});
+
+test("septic: mini card — the level as a ring and the days to emptying", async () => {
+  const card = await make("tank-mini-card", SEPTIC, septicHass({ emptiedDaysAgo: 3 }));
+  const html = card.shadowRoot.innerHTML;
+  assert.match(html, /class="ringb sp"/);
+  assert.match(html, /class="subt">40\s%\s·\s6\sdays/);
+});
