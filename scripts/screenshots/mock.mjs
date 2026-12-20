@@ -71,8 +71,42 @@ const bottleScene = (s) => {
   };
 };
 
+// Septic tanks, read from the house's water meter (litres a day) less the garden tap, since the day the tank was last
+// emptied (an input_datetime): septic — emptied 60 days ago, two thirds full, weeks to go; septic_full — emptied 26 days
+// ago, nearly full, book the emptying now.
+const septicScene = (s) => {
+  const full = s.scene === "septic_full";
+  const ago = full ? 26 : 60;
+  const net = full ? 137 : 45;
+  const from = Math.max(ago, 30);
+  const ids = ["sensor.water_meter", "sensor.garden_tap"];
+  // A little noise, the same at every run; the garden tap runs one day in four.
+  const tap = (k) => (k % 4 === 0 ? 60 : 0);
+  const meter = (k) => Math.round(net * (1 + 0.2 * Math.sin((k + 1) * 1.3))) + tap(k);
+  const rows = (f) => Array.from({ length: from + 1 }, (_, k) => ({ start: day(k - from), end: day(k - from + 1), change: f(k) }));
+  const d = new Date(day(-ago));
+  const emptied = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return {
+    hass: {
+      language: "en",
+      locale: { language: "en" },
+      entities: {},
+      states: {
+        [ids[0]]: st(ids[0], "1284.36", { unit_of_measurement: "m³", device_class: "water", state_class: "total_increasing", friendly_name: "Water meter" }),
+        [ids[1]]: st(ids[1], "96.20", { unit_of_measurement: "m³", device_class: "water", state_class: "total_increasing", friendly_name: "Garden tap" }),
+        "input_datetime.septic_emptied": st("input_datetime.septic_emptied", emptied, { has_date: true, has_time: false, friendly_name: "Septic tank emptied" }),
+        "script.book_septic_emptying": st("script.book_septic_emptying", "off", { friendly_name: "Book the septic emptying" }),
+      },
+      __ws: { stats: { [ids[0]]: rows(meter), [ids[1]]: rows(tap) } },
+    },
+    config: { tank_type: "septic", water_meter: ids[0], exclude: [ids[1]], last_emptied: "input_datetime.septic_emptied", book_action: "script.book_septic_emptying", capacity: 4000, ...s.config },
+    open: s.open,
+  };
+};
+
 export const setup = (s) => {
   if (s.scene?.startsWith("bottles")) return bottleScene(s);
+  if (s.scene?.startsWith("septic")) return septicScene(s);
   const v = SCENES[s.scene];
   const q = series(v);
   const now = v.noHistory ? v.start : q.at(-1);
