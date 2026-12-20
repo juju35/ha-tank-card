@@ -106,7 +106,7 @@ export default {
     runway_full: "Até encher",
     book_by: "Reservar até",
     full_on: "Cheia",
-    lead: "Tracejado: os dias que faltam para marcar o esvaziamento",
+    lead: "Tracejado: os {n} dias de que a empresa de esvaziamento precisa",
     fills: "enche ≈ {v}",
     from_meter: "pelo contador de água",
     t_inflow: "Entrada",

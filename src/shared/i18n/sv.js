@@ -106,7 +106,7 @@ export default {
     runway_full: "Tills full",
     book_by: "Boka senast",
     full_on: "Full",
-    lead: "Streckat: dagarna kvar att boka tömningen",
+    lead: "Streckat: de {n} dagar tömningsfirman behöver",
     fills: "fylls ≈ {v}",
     from_meter: "från vattenmätaren",
     t_inflow: "Tillflöde",

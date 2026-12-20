@@ -106,7 +106,7 @@ export default {
     runway_full: "Fino al pieno",
     book_by: "Prenota entro",
     full_on: "Piena",
-    lead: "Tratteggiato: i giorni rimasti per prenotare lo svuotamento",
+    lead: "Tratteggiato: i {n} giorni che servono alla ditta di spurgo",
     fills: "si riempie ≈ {v}",
     from_meter: "dal contatore dell'acqua",
     t_inflow: "Afflusso",

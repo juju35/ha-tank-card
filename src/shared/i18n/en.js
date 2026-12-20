@@ -106,7 +106,7 @@ export default {
     runway_full: "Runway to full",
     book_by: "Book by",
     full_on: "Full",
-    lead: "Hatched: the days left to book the emptying",
+    lead: "Hatched: the {n} days the emptying company needs",
     fills: "fills ≈ {v}",
     from_meter: "from the water meter",
     t_inflow: "Inflow",

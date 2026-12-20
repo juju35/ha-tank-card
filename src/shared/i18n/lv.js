@@ -106,7 +106,7 @@ export default {
     runway_full: "Līdz pilnam",
     book_by: "Pasūtīt līdz",
     full_on: "Pilns",
-    lead: "Svītrots: dienas, lai pasūtītu iztukšošanu",
+    lead: "Svītrots: {n} dienas, kas vajadzīgas asenizācijas firmai",
     fills: "pildās ≈ {v}",
     from_meter: "no ūdens skaitītāja",
     t_inflow: "Pieplūde",

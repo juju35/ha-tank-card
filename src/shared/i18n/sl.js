@@ -108,7 +108,7 @@ export default {
     runway_full: "Do polnosti",
     book_by: "Naroči do",
     full_on: "Polna",
-    lead: "Šrafirano: dnevi za naročilo praznjenja",
+    lead: "Šrafirano: {n} dni, ki jih potrebuje podjetje za praznjenje",
     fills: "se polni ≈ {v}",
     from_meter: "z vodomera",
     t_inflow: "Dotok",

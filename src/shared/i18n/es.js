@@ -106,7 +106,7 @@ export default {
     runway_full: "Hasta llenarse",
     book_by: "Reservar antes del",
     full_on: "Llena",
-    lead: "Rayado: los días que quedan para reservar el vaciado",
+    lead: "Rayado: los {n} días que necesita la empresa de vaciado",
     fills: "se llena ≈ {v}",
     from_meter: "según el contador de agua",
     t_inflow: "Entrada",

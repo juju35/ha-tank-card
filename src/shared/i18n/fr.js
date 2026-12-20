@@ -106,7 +106,7 @@ export default {
     runway_full: "Jusqu'au plein",
     book_by: "Réserver avant le",
     full_on: "Pleine",
-    lead: "Hachuré : les jours qui restent pour réserver la vidange",
+    lead: "Hachuré : les {n} jours dont la société de vidange a besoin",
     fills: "se remplit ≈ {v}",
     from_meter: "d'après le compteur d'eau",
     t_inflow: "Arrivée",

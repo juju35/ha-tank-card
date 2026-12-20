@@ -106,7 +106,7 @@ export default {
     runway_full: "Bis voll",
     book_by: "Buchen bis",
     full_on: "Voll",
-    lead: "Schraffiert: die Tage, um die Leerung zu buchen",
+    lead: "Schraffiert: die {n} Tage, die die Entleerungsfirma braucht",
     fills: "füllt sich ≈ {v}",
     from_meter: "vom Wasserzähler",
     t_inflow: "Zulauf",

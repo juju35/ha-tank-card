@@ -426,6 +426,8 @@ test("septic: from the water meter — the level since it was emptied, the days 
   assert.match(html, /estimated/);
   assert.match(html, /9 days ago/);
   assert.match(html, /from the water meter/);
+  assert.match(html, /class="sz" style="left:([\d.]+)%;right:0"><\/span><span class="sm" style="left:\1%"/, "the delay hatched from the Book by mark to full");
+  assert.match(html, /Hatched: the 7 days the emptying company needs/);
   assert.match(html, /fills ≈ 300 L\/day/);
   assert.match(html, /<div class="subt">3,000 of 3,300 L<\/div>/);
   assert.match(html, /class="full high"/, "nearly full: the dashed line turns red");
@@ -464,5 +466,5 @@ test("septic: mini card — the level as a ring and the days to emptying", async
   const card = await make("tank-mini-card", SEPTIC, septicHass({ emptiedDaysAgo: 3 }));
   const html = card.shadowRoot.innerHTML;
   assert.match(html, /class="ringb sp"/);
-  assert.match(html, /class="subt">40\s%\s·\s≈\s6\sdays/);
+  assert.match(html, /class="subt">40\s%\s·\s6\sdays/);
 });

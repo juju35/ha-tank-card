@@ -106,7 +106,7 @@ export default {
     runway_full: "Tot vol",
     book_by: "Boeken vóór",
     full_on: "Vol",
-    lead: "Gearceerd: de dagen om het legen te boeken",
+    lead: "Gearceerd: de {n} dagen die het ledigingsbedrijf nodig heeft",
     fills: "vult ≈ {v}",
     from_meter: "van de watermeter",
     t_inflow: "Toevoer",

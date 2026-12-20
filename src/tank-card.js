@@ -704,8 +704,9 @@ class TankCard extends RcCard {
       </div>`;
   }
 
-  // A septic tank's runway to full: the level filled in, the days left to book hatched up to the "Book by" mark, then
-  // the grey that is left until it is full; under it "Today · 68 %", "Book by …" and "Full …" on one line.
+  // A septic tank's runway to full: the level filled in, then the days left until it is full, the emptying company's
+  // delay (`delivery_days`) hatched from the dashed "Book by" mark to full, as the other tanks' delivery time before
+  // empty; under it "Today · 68 %", "Book by …" and "Full …" on one line.
   _septicRunway(m) {
     const share = m.share ?? 0;
     const book = Math.max(0, Math.min(m.daysLeft, m.orderDays ?? 0));
@@ -714,7 +715,7 @@ class TankCard extends RcCard {
     const use = m.use != null ? `<span>${rcEsc(this._t("at_use", { v: this._t("per_day", { u: `${this._fmt(m.use, m.use < 10 ? 1 : 0)} L` }) }))}</span>` : "";
     const marks =
       m.orderDays != null
-        ? `<span class="sz" style="left:${fill};width:calc(${at(book)} - ${fill})"></span><span class="sm" style="left:${at(book)}"></span>`
+        ? `<span class="sz" style="left:${at(book)};right:0"></span><span class="sm" style="left:${at(book)}"></span>`
         : "";
     const by = m.orderDays != null ? `<span class="sb">${rcEsc(`${this._t("book_by")} ${this._date(m.now + book * TK_DAY)}`)}</span>` : "";
     return `
@@ -722,7 +723,7 @@ class TankCard extends RcCard {
       <div class="box sr">
         <div class="trk"><span class="tf" style="width:${fill}"></span>${marks}</div>
         <div class="srl"><span>${rcEsc(`${this._t("today")} · ${this._pct(m)}`)}</span>${by}<span>${rcEsc(`${this._t("full_on")} ${this._date(m.now + m.daysLeft * TK_DAY)}`)}</span></div>
-        ${m.orderDays != null ? `<div class="srn">${rcEsc(this._t("lead"))}</div>` : ""}
+        ${m.orderDays != null && m.delivery ? `<div class="srn">${rcEsc(this._t("lead", { n: this._fmt(m.delivery, 0) }))}</div>` : ""}
       </div>`;
   }
 
@@ -886,7 +887,7 @@ class TankCard extends RcCard {
     .trk { position: relative; height: 16px; border-radius: 8px; background: #e4e6ea; }
     .dk .trk { background: #3a404b; }
     .trk .tf { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px 0 0 8px; background: var(--tk-septic); }
-    .trk .sz { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(204,59,59,.28) 4px 7px); }
+    .trk .sz { position: absolute; top: 0; bottom: 0; border-radius: 0 8px 8px 0; background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(204,59,59,.28) 4px 7px); }
     .trk .sm { position: absolute; top: -4px; bottom: -4px; margin-left: -1px; border-left: 2px dashed #cc3b3b; }
     .srl { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; }
     .srl .sb { color: #cc3b3b; font-weight: 700; }
@@ -1080,6 +1081,9 @@ class TankMiniCard extends rcMini(
     .banner .ringb.sp .rt { stroke: rgba(13,42,69,.12); }
     .banner.night .ringb.sp .rt { stroke: rgba(255,255,255,.14); }
     ha-card.tsp.lvl-ok .banner { --ic: var(--tk-septic); }
+    /* As on the board, the title's line may run over the house's wall and the sky, left of the tank's first lid: room
+       for "Book now" beside the title. */
+    ha-card.tsp > .banner .head { padding-right: calc(var(--sw) * .75); }
   `,
 ) {
   getCardSize() {
@@ -1099,10 +1103,11 @@ class TankMiniCard extends rcMini(
     // The ring around the badge: the level (no arc at 0 %: a round cap alone would draw a dot).
     const pct = m.share == null ? 0 : m.share * 100;
     const L = 2 * Math.PI * 17;
-    // A septic tank: its level and the days to emptying as a line ("68 % · ≈ 84 days"), the ring just outside the badge in
+    // A septic tank: its level and the days to emptying as a short line ("68 % · 84 days", room for the pill on the
+    // title's line), the ring just outside the badge in
     // the tank's brown.
     const sp = m.type === "septic" && !m.none && m.state !== "offline" && m.state !== "no_emptied";
-    const days = sp && m.daysLeft != null ? ` · ≈ ${new Intl.NumberFormat(this._lang(), { style: "unit", unit: "day", unitDisplay: "long", maximumFractionDigits: 0 }).format(Math.round(m.daysLeft))}` : "";
+    const days = sp && m.daysLeft != null ? ` · ${new Intl.NumberFormat(this._lang(), { style: "unit", unit: "day", unitDisplay: "long", maximumFractionDigits: 0 }).format(Math.round(m.daysLeft))}` : "";
     const spSub = sp && this._config.show_subtitle !== false ? `<div class="subt">${rcEsc(`${this._pct(m)}${days}`)}</div>` : "";
     const L2 = 2 * Math.PI * 20;
     const spRing = `<svg class="ringb sp" viewBox="0 0 44 44" aria-hidden="true"><circle class="rt" cx="22" cy="22" r="20" fill="none" stroke-width="3"/>${pct > 0 ? `<circle cx="22" cy="22" r="20" fill="none" stroke="var(--tk-septic)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${((L2 * pct) / 100).toFixed(1)} 999" transform="rotate(-90 22 22)"/>` : ""}</svg>`;

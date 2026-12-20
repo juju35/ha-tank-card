@@ -106,7 +106,7 @@ export default {
     runway_full: "Indtil fuld",
     book_by: "Bestil senest",
     full_on: "Fuld",
-    lead: "Skraveret: dagene til at bestille tømningen",
+    lead: "Skraveret: de {n} dage, tømningsfirmaet skal bruge",
     fills: "fyldes ≈ {v}",
     from_meter: "fra vandmåleren",
     t_inflow: "Tilløb",

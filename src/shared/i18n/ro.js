@@ -106,7 +106,7 @@ export default {
     runway_full: "Până la plin",
     book_by: "Programează până pe",
     full_on: "Plină",
-    lead: "Hașurat: zilele rămase pentru a programa vidanjarea",
+    lead: "Hașurat: cele {n} zile de care are nevoie firma de vidanjare",
     fills: "se umple ≈ {v}",
     from_meter: "de la contorul de apă",
     t_inflow: "Aflux",

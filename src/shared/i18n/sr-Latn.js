@@ -106,7 +106,7 @@ export default {
     runway_full: "Do pune",
     book_by: "Zakaži do",
     full_on: "Puna",
-    lead: "Šrafirano: dani za zakazivanje pražnjenja",
+    lead: "Šrafirano: {n} dana koliko treba firmi za pražnjenje",
     fills: "puni se ≈ {v}",
     from_meter: "sa vodomera",
     t_inflow: "Priliv",

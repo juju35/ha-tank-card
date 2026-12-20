@@ -106,7 +106,7 @@ export default {
     runway_full: "Do zapełnienia",
     book_by: "Zamów do",
     full_on: "Pełne",
-    lead: "Kreskowane: dni na zamówienie opróżnienia",
+    lead: "Kreskowane: {n} dni potrzebne firmie asenizacyjnej",
     fills: "napełnia się ≈ {v}",
     from_meter: "z wodomierza",
     t_inflow: "Dopływ",

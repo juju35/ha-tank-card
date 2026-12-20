@@ -106,7 +106,7 @@ export default {
     runway_full: "Do naplnění",
     book_by: "Objednat do",
     full_on: "Plná",
-    lead: "Šrafováno: dny na objednání vyprázdnění",
+    lead: "Šrafováno: {n} dní, které potřebuje firma na vývoz",
     fills: "plní se ≈ {v}",
     from_meter: "z vodoměru",
     t_inflow: "Přítok",

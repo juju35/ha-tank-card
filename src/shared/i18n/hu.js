@@ -106,7 +106,7 @@ export default {
     runway_full: "A telítődésig",
     book_by: "Rendelje meg eddig",
     full_on: "Tele",
-    lead: "Sraffozva: a napok az ürítés megrendeléséig",
+    lead: "Sraffozva: a szippantó cégnek kellő {n} nap",
     fills: "telik ≈ {v}",
     from_meter: "a vízórából",
     t_inflow: "Befolyás",
