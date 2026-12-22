@@ -114,7 +114,7 @@ test("full card: the days left, the runway with the date to order by, the tiles 
   assert.equal(m.state, "ok");
   assert.equal(m.days.length, 30);
   const html = card.shadowRoot.innerHTML;
-  assert.match(html, /class="banner"/);
+  assert.match(html, /class="banner t-\w+"/);
   assert.match(html, /<span class="bpt">Good<\/span>/);
   assert.match(html, /<div class="title">Heating oil<\/div>/);
   assert.match(html, /<div class="subt"><span class="sq">1,479 L · <\/span>41 days left<\/div>/);
@@ -212,7 +212,7 @@ test("mini card: illustration false is plain collapsed and zoomed, true or omitt
 test("the dark theme darkens the room", async () => {
   const card = await make("tank-card", OIL, makeHass({ now: NOW, themes: { darkMode: true } }));
   assert.match(card.shadowRoot.innerHTML, /<ha-card class="lvl-ok dk">/);
-  assert.match(card.shadowRoot.innerHTML, /class="banner night"/);
+  assert.match(card.shadowRoot.innerHTML, /class="banner t-\w+ night"/);
 });
 
 test("translations: every language has every English key, plural forms included", () => {
