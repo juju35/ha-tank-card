@@ -6,8 +6,6 @@
 
 // The badge's icon of each state (its colour is the stylesheet's).
 const TK_ICONS = { oil: "mdi:storage-tank", propane: "mdi:propane-tank", water: "mdi:water-well", pellets: "mdi:silo", bottles: "mdi:gas-cylinder", septic: "mdi:storage-tank-outline" };
-// The colour of what is inside, per type.
-const TK_FILL = { oil: "#d9822b", propane: "#8fb3d1", water: "#3b8fd9", pellets: "#b07a3e", bottles: "#8fb3d1", septic: "#8d9a66" };
 // Gas bottles (`bottles`): the kilograms of gas in a full bottle (13 kg of butane, the common size in Europe).
 const TK_BOTTLE_KG = 13;
 // Defaults per type: the capacity (litres, kilograms for pellets).
@@ -21,141 +19,109 @@ const TK_REFRESH = 60 * 60 * 1000;
 const TK_DAY = 24 * 3.6e6;
 
 // ── Banner ───────────────────────────────────────────────────────────────────
-// The illustrated header's scene: 200 × 80, drawn to the banner's right edge. A boiler room's wall and a small window
-// (hidden on narrow cards), then the tank of the type, filled to its level with what it holds (the surface of a liquid
-// sways a little): heating oil and propane in a tank lying on its two feet, with its filler cap and its gauge, the needle
-// at the level; pellets in a silo standing on its legs, its cone and its outlet under it; rainwater in a ribbed cistern
-// on its slab, the downpipe coming in at its top and its tap at the bottom; a septic tank buried in the garden, seen in
-// section beside the house's wall. By night (the dark theme) the room is darker.
-const tkScene = ({ night, share, type, animate, uid, bottles }) => {
+// The illustrated header's scene, 230 × 80 (x 200 to 430; 90 for the septic tank, down into the soil), drawn from the
+// banner's right edge and fading in after the text: a place for each type, its tank filled to its level with what it holds
+// (the surface of a liquid sways a little). Heating oil: a cellar, the tank lying on its two feet beside the boiler, its
+// gauge's needle at the level. Propane: the tank in the garden, its gauge too. Rainwater: a cistern under the gutter, its
+// sight glass at the level. Pellets: a silo feeding the stove. Gas bottles: on the terrace, joined to the changeover valve.
+// A septic tank: buried in the garden, seen in section. `warn`: to order or nearly empty, a warning sign. By night (the dark
+// theme) everything is darker.
+const tkScene = ({ night, share, type, animate, uid, bottles, warn }) => {
+  const k = (day, dark) => (night ? dark : day);
   const s = share == null ? 0 : Math.min(1, Math.max(0, share));
-  const [wall, joint] = night ? ["#2c3034", "#363a40"] : ["#efe9df", "#ddd5c8"];
-  const body = night ? ["#3d444e", "#59616c"] : ["#eef1f4", "#9aa3ae"];
-  const fill = share == null ? (night ? "#4a515b" : "#d5dae1") : type === "septic" && night ? "#5d6743" : TK_FILL[type];
-  const rows = [20, 32, 44, 56, 68].map((ly) => `<line x1="0" y1="${ly}" x2="200" y2="${ly}"/>`).join("");
-  const stroke = night ? "#555b63" : "#c9ced6";
-  const room = `<rect width="200" height="80" fill="${wall}"/><g stroke="${joint}" stroke-width=".8">${rows}</g>
-    <g class="win"><rect x="8" y="8" width="30" height="24" rx="2" fill="${night ? "#1d2a3a" : "#fff"}" stroke="${stroke}"/><line x1="23" y1="8" x2="23" y2="32" stroke="${stroke}"/></g>`;
-  // A liquid's surface: a wave over the inside's width, swaying when animated.
-  const liquid = (ix, iw, top, bottom) => {
-    const sway = animate && share != null ? `<animateTransform attributeName="transform" type="translate" values="0 0;-12 0;0 0" dur="${TK_LOOP}s" repeatCount="indefinite"/>` : "";
-    const waves = " t24 0".repeat(Math.ceil((iw + 20) / 24));
-    return `<path d="M${ix - 10} ${top} q12 -2.5 24 0${waves} V${bottom + 4} H${ix - 10}Z" fill="${fill}" opacity=".92">${sway}</path>`;
+  const unknown = k("#d5dae1", "#4a515b");
+  const label = (v) => (v == null ? "—" : `${Math.round(Math.min(1, Math.max(0, v)) * 100)}%`);
+  // A liquid's surface: a wave over the inside's width, swaying when animated, its top a little lighter.
+  const liquid = (ix, iw, top, bottom, fill, known = share != null) => {
+    const sway = animate && known ? `<animateTransform attributeName="transform" type="translate" values="0 0;-12 0;0 0" dur="${TK_LOOP}s" repeatCount="indefinite"/>` : "";
+    const wave = `M${ix - 10} ${top.toFixed(1)}q12 -2.5 24 0${" t24 0".repeat(Math.ceil((iw + 20) / 24))}`;
+    return `<g>${sway}<path d="${wave}V${bottom + 4}H${ix - 10}Z" fill="${known ? fill : unknown}"/>${known ? `<path d="${wave}v3H${ix - 10}Z" fill="#fff" opacity=".3"/>` : ""}</g>`;
   };
+  const needle = (x, y) => `<path d="M${x} ${y}v-6.5" stroke="#e5484d" stroke-width="1.8" stroke-linecap="round" transform="rotate(${(-120 + 240 * s).toFixed(1)} ${x} ${y})"/>`;
+  const sign = (x, y) => (warn ? `<g class="sign" transform="translate(${x} ${y})"><path d="M0 -8l9 15h-18Z" fill="#e5383b" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M0 -2.5v4.5M0 4.7v.1" stroke="#fff" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>` : "");
+  const stars = night ? [[212, 34], [254, 6], [300, 10], [312, 26], [376, 6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".8" fill="#fff" opacity=".8"/>`).join("") : "";
   if (type === "bottles") {
-    // Gas bottles standing side by side on the floor, each filled to its level (`bottles`: [{ share, role }]): a
-    // cylinder with rounded shoulders, its collar and valve on top, a pigtail hose from each valve to the changeover
-    // valve on the wall, whose indicator is green on the first bottle and red once it has switched to the spare.
+    // Gas bottles standing side by side, each filled to its level (`bottles`: [{ share, role }]), a hose from each valve to
+    // the changeover valve on the wall, whose indicator is green on the first bottle and red once it has switched to the
+    // spare.
     const list = (bottles || []).slice(0, 3);
-    const n = Math.max(1, list.length);
-    const bw = 30;
-    const gap = 14;
-    const x0 = 200 - 12 - n * bw - (n - 1) * gap;
-    const [y, h] = [26, 54];
-    const shell = (x) => `M${x} ${y + 10} Q${x} ${y} ${x + 8} ${y} H${x + bw - 8} Q${x + bw} ${y} ${x + bw} ${y + 10} V${y + h - 3} Q${x + bw} ${y + h} ${x + bw - 3} ${y + h} H${x + 3} Q${x} ${y + h} ${x} ${y + h - 3}Z`;
-    const valveX = x0 + (n * bw + (n - 1) * gap) / 2;
-    const reserve = !!bottles?.reserve;
+    const places = [[334], [292, 380], [281, 334, 387]][Math.max(0, list.length - 1)];
     const bodies = list
       .map((b, i) => {
-        const x = x0 + i * (bw + gap);
+        const x = places[i];
+        const c = x + 17;
         const bs = b.share == null ? 0 : Math.min(1, Math.max(0, b.share));
-        const [ix, iw, top, bottom] = [x + 2, bw - 4, y + 2 + (h - 4) * (1 - bs), y + h - 2];
-        const gas = b.share == null ? (night ? "#4a515b" : "#d5dae1") : TK_FILL.bottles;
-        const surface = `<path d="M${ix - 10} ${top} q12 -2 24 0 t24 0 t24 0 V${bottom + 4} H${ix - 10}Z" fill="${gas}" opacity=".92">${
-          animate && b.share != null ? `<animateTransform attributeName="transform" type="translate" values="0 0;-12 0;0 0" dur="${TK_LOOP}s" repeatCount="indefinite"/>` : ""
-        }</path>`;
-        const hose = `<path d="M${x + bw / 2} ${y - 6} C${x + bw / 2} ${y - 16} ${valveX} ${y - 4} ${valveX} 12" stroke="${night ? "#7b8794" : "#59616c"}" stroke-width="2" fill="none"/>`;
-        return `${hose}<defs><clipPath id="tk${uid}b${i}"><path d="${shell(x)}"/></clipPath></defs>
-          <path d="${shell(x)}" fill="${body[0]}" stroke="${body[1]}" stroke-width="2"/>
-          <g clip-path="url(#tk${uid}b${i})">${surface}</g>
-          <rect x="${x + 7}" y="${y - 5}" width="${bw - 14}" height="6" rx="2" fill="${body[1]}"/>
-          <rect x="${x + bw / 2 - 3}" y="${y - 9}" width="6" height="5" rx="1" fill="#7b8794"/>
-          <path d="M${x + 4} ${y + 16} H${x + bw - 4}" stroke="${body[1]}" stroke-width="1" opacity=".6"/>`;
+        const hose = c < 340 ? `M${c} 23Q${c} 8 334 10` : c > 362 ? `M${c} 23Q${c} 8 368 10` : `M${c} 23V18`;
+        return `<path d="${hose}" stroke="${k("#e8892c", "#d97a20")}" stroke-width="2.8" fill="none" stroke-linecap="round"/><g transform="translate(${x - 292} 0)"><path d="M292 42q0 -9 9 -10h16q9 1 9 10V77q0 3 -3 3H295q-3 0 -3 -3Z" fill="${k("#f4f7f9", "#aeb8c6")}" stroke="#8b98a8" stroke-width="1.6"/>
+          <defs><clipPath id="tk${uid}b${i}"><path d="M294 43q0 -8 8 -9h14q8 1 8 9V76q0 2 -2 2H296q-2 0 -2 -2Z"/></clipPath></defs>
+          <g clip-path="url(#tk${uid}b${i})">${liquid(294, 30, 78 - 43 * bs, 78, "#5fa8e0", b.share != null)}<rect x="297" y="38" width="3.5" height="36" fill="#fff" rx="1.7" opacity=".45"/></g>
+          <rect x="301" y="26" width="16" height="7" fill="#59636f" rx="2"/><rect x="305" y="22" width="8" height="5" fill="#8b98a8" rx="1"/><rect x="297" y="54" width="24" height="11" fill="${k("#fff", "#24303d")}" rx="2" opacity=".9"/><text x="309" y="62.5" text-anchor="middle" font-size="8" font-weight="700" fill="${k("#24384f", "#fff")}" font-family="Roboto, Arial, sans-serif">${label(b.share)}</text></g>`;
       })
       .join("");
-    return `${room}${bodies}
-      <rect x="${valveX - 9}" y="4" width="18" height="11" rx="3" fill="${night ? "#59616c" : "#9aa3ae"}"/>
-      <circle class="valve" cx="${valveX}" cy="9.5" r="3.4" fill="${reserve ? "#e03131" : "#2f9e44"}" stroke="${night ? "#2c3034" : "#fff"}" stroke-width="1"/>`;
+    return `${stars}${night ? `<circle cx="238" cy="15" r="19.5" fill="${k("#ffdf70", "#dfe8ff")}" opacity="${k("0.26", "0.14")}"/><circle cx="238" cy="15" r="6.5" fill="#f1ecd2"/><g fill="#d6cfae" opacity=".8"><circle cx="236" cy="13.5" r="1.56"/><circle cx="240.2" cy="16.4" r="1.95"/><circle cx="237.4" cy="18.4" r="0.97"/></g>` : `<circle cx="238" cy="15" r="22.5" fill="${k("#ffdf70", "#dfe8ff")}" opacity="${k("0.26", "0.14")}"/><circle cx="238" cy="15" r="7.5" fill="#ffb400"/>`}<g transform="translate(268 18) scale(0.7)"><g fill="${k("#e7f0f9", "#485c7e")}"><circle cx="-17" cy="0" r="7.5"/><circle cx="-8" cy="-7" r="9.5"/><circle cx="5" cy="-10" r="12"/><circle cx="17" cy="-3" r="9"/><circle cx="25" cy="2" r="5.6"/><rect x="-25" y="-2" width="56" height="9.6" rx="4.8"/></g><path d="M-15 -6a9 9 0 0 1 9 -7M-1 -17a11 11 0 0 1 9 -2.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="${k("1", "0.22")}"/><path d="M-7 3a7 7 0 0 1 9 -5M9 4a8 8 0 0 1 9 -6" stroke="${k("#b7cfe6", "#2c3c5b")}" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".75"/></g><path d="M0 74Q70 62 140 68T268 56T372 58T430 52V90H0Z" fill="${k("#b2daa4", "#214250")}"/><path d="M0 82Q110 74 200 76T330 70T430 73V90H0Z" fill="${k("#85c366", "#1e4536")}"/><rect x="274" y="0" width="156" height="80" fill="${k("#f9dcb6", "#584b39")}"/><path d="M274 8H430M274 16H430M274 24H430M274 32H430M274 40H430M274 48H430M274 56H430M274 64H430M274 72H430" stroke="${k("#dcb583", "#463b2c")}" stroke-width=".8"/>
+      <path d="M228 80v-20h34v20Z" fill="${k("#3a434e", "#59636f")}"/><rect x="224" y="54" width="42" height="6" fill="#24303d" rx="2"/><path d="M226 54q0 -16 19 -16t19 16Z" fill="#e2503c"/><path d="M240 36h10" stroke="#24303d" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M231 66h28" stroke="#8b98a8" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M234 34q-3 -4 0 -8t0 -8M241 34q-3 -4 0 -8t0 -8" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/><path d="M334 5H272" stroke="${k("#e0a82b", "#c98f1c")}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>${bodies}<rect x="334" y="2" width="34" height="17" fill="${k("#dfe6ec", "#8b98a8")}" rx="4" stroke="#8b98a8"/><circle cx="351" cy="10.5" r="5.5" fill="#fff" stroke="#8b98a8" stroke-width=".8"/><circle class="valve" cx="351" cy="10.5" r="4" fill="${bottles?.reserve ? "#e03131" : "#2f9e44"}"/>`;
   }
   if (type === "pellets") {
-    // The silo: a cylinder with a domed top, its cone and outlet under it, on four legs (two seen).
-    const [x, y, w, h] = [96, 6, 44, 48];
-    // The inside runs down into the cone: an empty silo shows no pellets in it.
-    const [ix, iy, iw, ih] = [x + 2, y + 2, w - 4, h + 10];
-    const top = iy + ih * (1 - s);
-    const pile = `<path d="M${ix} ${top + 3} Q${ix + iw / 2} ${top - 4} ${ix + iw} ${top + 3} V${y + h + 14} H${ix}Z" fill="${fill}"/>${[0, 1, 2]
-      .map((k) => `<circle cx="${ix + 9 + k * 11}" cy="${top + 7 + (k % 2) * 4}" r="1.3" fill="#8a5a2b"/>`)
-      .join("")}`;
-    const shell = `M${x} ${y + 8} Q${x} ${y} ${x + w / 2} ${y} Q${x + w} ${y} ${x + w} ${y + 8} V${y + h} L${x + w / 2 + 6} ${y + h + 12} H${x + w / 2 - 6} L${x} ${y + h}Z`;
-    return `${room}
-      <path d="M${x + 3} ${y + h} L${x - 4} 80 M${x + w - 3} ${y + h} L${x + w + 4} 80" stroke="#7b8794" stroke-width="4"/>
-      <defs><clipPath id="tk${uid}"><path d="${shell}"/></clipPath></defs>
-      <path d="${shell}" fill="${body[0]}" stroke="${body[1]}" stroke-width="2"/>
-      <g clip-path="url(#tk${uid})">${pile}</g>
-      <rect x="${x + w / 2 - 4}" y="${y + h + 12}" width="8" height="8" fill="${body[1]}"/>
-      <path d="M${x} ${y + h} H${x + w}" stroke="${body[1]}" stroke-width="1.5"/>`;
+    // The silo: a dome, its cone and outlet under it; an empty silo shows no pellets in its cone.
+    const top = 66 - 60 * s;
+    const bits = Array.from({ length: 34 }, (_, i) => [289 + ((i * 17) % 60), 8 + ((i * 29) % 56), (i * 41) % 180])
+      .filter(([, y]) => y > top + 3)
+      .map(([x, y, a], i) => `<rect x="${x}" y="${y}" width="5" height="2" rx="1" fill="${i % 2 ? "#a8692f" : "#e6b06e"}" transform="rotate(${a} ${x} ${y})"/>`)
+      .join("");
+    const pile = share == null ? `<rect x="286" y="4" width="66" height="62" fill="${unknown}"/>` : s > 0 ? `<path d="M286 ${(top + 5).toFixed(1)}Q319 ${(top - 7).toFixed(1)} 352 ${(top + 5).toFixed(1)}V70H286Z" fill="#c98a4b"/>${bits}` : "";
+    return `<rect x="229.5" y="19.5" width="31" height="27" rx="1.5" fill="${k("#fff", "#8b95a6")}"/><rect x="232" y="22" width="26" height="22" fill="${k("#b7dff8", "#1f3255")}"/><svg x="232" y="22" width="26" height="22" viewBox="232 22 26 22">${night ? `<circle cx="250.2" cy="28.16" r="9.6" fill="${k("#ffdf70", "#dfe8ff")}" opacity="${k("0.26", "0.14")}"/><circle cx="250.2" cy="28.16" r="3.2" fill="#f1ecd2"/><g fill="#d6cfae" opacity=".8"><circle cx="248.2" cy="26.66" r="0.77"/><circle cx="252.4" cy="29.56" r="0.96"/><circle cx="249.6" cy="31.56" r="0.48"/></g>` : `<circle cx="250.72" cy="28.6" r="10.8" fill="${k("#ffdf70", "#dfe8ff")}" opacity="${k("0.26", "0.14")}"/><circle cx="250.72" cy="28.6" r="3.6" fill="#ffb400"/>`}<g transform="translate(239.8 31.24) scale(0.32)"><g fill="${k("#e7f0f9", "#485c7e")}"><circle cx="-17" cy="0" r="7.5"/><circle cx="-8" cy="-7" r="9.5"/><circle cx="5" cy="-10" r="12"/><circle cx="17" cy="-3" r="9"/><circle cx="25" cy="2" r="5.6"/><rect x="-25" y="-2" width="56" height="9.6" rx="4.8"/></g><path d="M-15 -6a9 9 0 0 1 9 -7M-1 -17a11 11 0 0 1 9 -2.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="${k("1", "0.22")}"/><path d="M-7 3a7 7 0 0 1 9 -5M9 4a8 8 0 0 1 9 -6" stroke="${k("#b7cfe6", "#2c3c5b")}" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".75"/></g><path d="M232 40.04q7.8 -3.96 15.6 -1.1t13 0V44H232Z" fill="${k("#8ccb6d", "#1f4a3a")}"/></svg><path d="M245 22V44M232 33H258" stroke="${k("#fff", "#8b95a6")}" stroke-width="1.7"/><rect x="227.5" y="46" width="35" height="2.4" rx="1" fill="${k("#e6e9ee", "#717b8c")}"/><path d="M226 67q-2 7 0 13h22q2 -7 0 -13q-11 -3 -22 0Z" fill="${k("#fff4dc", "#9a8a68")}" stroke="#b8976a" stroke-width=".8"/><rect x="230" y="69.5" width="14" height="5.5" fill="#4f9d62" rx="1"/><path d="M250 67q-2 7 0 13h22q2 -7 0 -13q-11 -3 -22 0Z" fill="${k("#fff4dc", "#9a8a68")}" stroke="#b8976a" stroke-width=".8"/><rect x="254" y="69.5" width="14" height="5.5" fill="#4f9d62" rx="1"/><path d="M238 54q-2 7 0 13h22q2 -7 0 -13q-11 -3 -22 0Z" fill="${k("#fff4dc", "#9a8a68")}" stroke="#b8976a" stroke-width=".8"/><rect x="242" y="56.5" width="14" height="5.5" fill="#4f9d62" rx="1"/><path d="M292 54L286 80M346 54L352 80" stroke="#7b8794" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M288 14q0 -9 31 -9t31 9V52L327 66H311L288 52Z" fill="${k("#f4f7f9", "#aeb8c6")}" stroke="#8b98a8" stroke-width="2"/>
+      <defs><clipPath id="tk${uid}"><path d="M290 15q0 -8 29 -8t29 8V51L326.5 64H311.5L290 51Z"/></clipPath></defs><g clip-path="url(#tk${uid})">${pile}</g>
+      <rect x="300" y="30" width="38" height="14" fill="${k("#fff", "#24303d")}" rx="4" opacity=".92"/><text x="319" y="40.5" text-anchor="middle" font-size="10" font-weight="700" fill="${k("#8a4f1c", "#ffc79a")}" font-family="Roboto, Arial, sans-serif">${label(share)}</text><rect x="314" y="66" width="10" height="5" fill="#7b8794"/><path d="M319 73H378" stroke="#8b98a8" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M324 76l3 -6M331 76l3 -6M338 76l3 -6M345 76l3 -6M352 76l3 -6M359 76l3 -6M366 76l3 -6M373 76l3 -6" stroke="#fff" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/><rect x="378" y="22" width="42" height="58" fill="#303944" rx="3"/><rect x="394" y="0" width="9" height="22" fill="#8b98a8"/><rect x="383" y="27" width="32" height="10" fill="#10161d" rx="1.5"/><ellipse cx="399" cy="54" rx="26" ry="22" fill="#ff8a2b" opacity="0.17"/><rect x="386" y="42" width="26" height="24" fill="#120d0a" rx="2"/><path d="M391 66q-2 -9 4 -14q0 5 3 5q0 -8 5 -12q-1 7 3 11q3 4 1 10Z" fill="#ff7a1a"/><path d="M395 66q0 -5 3 -7q1 3 3 2q1 -3 2 -4q1 4 2 9Z" fill="#ffd257"/><path d="M388 32h22" stroke="#ffb27a" stroke-width="2.4" stroke-dasharray="4 2"/>${sign(278, 13)}`;
   }
   if (type === "water") {
-    // The cistern: a ribbed tank on its slab, the downpipe from the gutter into its lid, a tap near the bottom.
-    const [x, y, w, h] = [72, 18, 72, 54];
-    const [ix, iy, iw, ih] = [x + 2, y + 2, w - 4, h - 4];
-    const top = iy + ih * (1 - s);
-    const ribs = [y + 14, y + 27, y + 40].map((ry) => `<line x1="${x}" y1="${ry}" x2="${x + w}" y2="${ry}"/>`).join("");
-    return `${room}
-      <path d="M${x + 14} 0 V${y - 2}" stroke="${body[1]}" stroke-width="5" fill="none"/>
-      <rect x="${x - 6}" y="${y + h}" width="${w + 12}" height="8" fill="#9aa1a9"/>
-      <defs><clipPath id="tk${uid}"><rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" rx="6"/></clipPath></defs>
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${body[0]}" stroke="${body[1]}" stroke-width="2"/>
-      <g clip-path="url(#tk${uid})">${liquid(ix, iw, top, iy + ih)}</g>
-      <g stroke="${body[1]}" stroke-width="1.2" opacity=".7">${ribs}</g>
-      <rect x="${x + 8}" y="${y - 4}" width="${w - 16}" height="5" rx="2" fill="${body[1]}"/>
-      <path d="M${x + w} ${y + h - 10} h7 v4" stroke="${body[1]}" stroke-width="3" fill="none"/>`;
+    // The cistern under the gutter: ribbed, its lid, the sight glass at the level, a tap and a watering can.
+    return `${stars}<g transform="translate(240 17) scale(0.9)"><g fill="${k("#8090a2", "#3d4c63")}"><circle cx="-17" cy="0" r="7.5"/><circle cx="-8" cy="-7" r="9.5"/><circle cx="5" cy="-10" r="12"/><circle cx="17" cy="-3" r="9"/><circle cx="25" cy="2" r="5.6"/><rect x="-25" y="-2" width="56" height="9.6" rx="4.8"/></g><path d="M-15 -6a9 9 0 0 1 9 -7M-1 -17a11 11 0 0 1 9 -2.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.22"/><path d="M-7 3a7 7 0 0 1 9 -5M9 4a8 8 0 0 1 9 -6" stroke="${k("#55657a", "#263247")}" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".75"/></g><g transform="translate(332 12) scale(0.7)"><g fill="${k("#8090a2", "#3d4c63")}"><circle cx="-17" cy="0" r="7.5"/><circle cx="-8" cy="-7" r="9.5"/><circle cx="5" cy="-10" r="12"/><circle cx="17" cy="-3" r="9"/><circle cx="25" cy="2" r="5.6"/><rect x="-25" y="-2" width="56" height="9.6" rx="4.8"/></g><path d="M-15 -6a9 9 0 0 1 9 -7M-1 -17a11 11 0 0 1 9 -2.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.22"/><path d="M-7 3a7 7 0 0 1 9 -5M9 4a8 8 0 0 1 9 -6" stroke="${k("#55657a", "#263247")}" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".75"/></g><path d="M0 74Q70 62 140 68T268 56T372 58T430 52V90H0Z" fill="${k("#b2daa4", "#214250")}"/><path d="M0 82Q110 74 200 76T330 70T430 73V90H0Z" fill="${k("#85c366", "#1e4536")}"/><g transform="translate(230 80) scale(0.95)"><ellipse cx="0" cy="0" rx="13" ry="2" fill="#0b2239" opacity=".2"/><path d="M-1.8 0L-1.2 -17H1.2L1.8 0Z" fill="${k("#6e4027", "#4a3020")}"/><g fill="${k("#8cbf34", "#305b3d")}"><circle cx="-8" cy="-22" r="8"/><circle cx="8" cy="-21" r="8.5"/><circle cx="-4" cy="-31" r="9"/><circle cx="6" cy="-32" r="8"/><circle cx="0" cy="-24" r="9"/></g><path d="M0 -14V-28M0 -20L-5 -25M0 -22L5 -27" stroke="${k("#6e4027", "#4a3020")}" stroke-width="1.3" stroke-linecap="round"/><g fill="none" stroke="${k("#d3ea7a", "#5c8f60")}" stroke-width="1.2" stroke-linecap="round" opacity=".8"><path d="M-10 -34a7 7 0 0 1 5 -4.5M3 -38a6 6 0 0 1 6 0M-14 -25a6 6 0 0 1 2 -3"/></g></g><g transform="translate(262 80)" fill="${k("#73b22f", "#2b5539")}"><circle cx="-6" cy="-3.5" r="4.5"/><circle cx="0" cy="-6" r="5.5"/><circle cx="6.5" cy="-4" r="5"/><rect x="-10.5" y="-4" width="22" height="4" rx="2"/></g><rect x="372" y="14" width="58" height="66" fill="${k("#f7e6c8", "#5d5545")}"/><rect x="358" y="17" width="72" height="4" fill="${k("#eef2f5", "#8b98a8")}" rx="2"/><rect x="396" y="32" width="18" height="18" fill="${k("#bfe2f7", "#ffd86b")}" rx="0.6" stroke="#fff" stroke-width="1.6"/><path d="M405 32V50M396 41H414" stroke="#fff" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M362 20V26H334V30" stroke="${k("#dfe6ec", "#98a4b3")}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="280" y="32" width="70" height="46" fill="${k("#449c76", "#32694f")}" rx="7"/><rect x="286" y="34" width="4" height="42" fill="#fff" rx="2" opacity=".13"/><rect x="297" y="34" width="4" height="42" fill="#fff" rx="2" opacity=".13"/><rect x="308" y="34" width="4" height="42" fill="#fff" rx="2" opacity=".13"/><rect x="319" y="34" width="4" height="42" fill="#fff" rx="2" opacity=".13"/><rect x="330" y="34" width="4" height="42" fill="#fff" rx="2" opacity=".13"/><rect x="341" y="34" width="4" height="42" fill="#fff" rx="2" opacity=".13"/><rect x="300" y="26" width="30" height="7" fill="${k("#2f8562", "#28573f")}" rx="2"/><rect x="289" y="39" width="13" height="33" fill="${k("#dff2fd", "#33475e")}" rx="2" stroke="#fff" stroke-width="1"/><svg x="290" y="40" width="11" height="31" viewBox="290 40 11 31">${liquid(290, 11, 71 - 31 * s, 71, "#3fa7ff")}</svg><path d="M290 45h4M290 51h4M290 57h4M290 63h4" stroke="#1c4f7a" stroke-width="0.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="326" y="60" text-anchor="middle" font-size="14" font-weight="700" fill="#fff" font-family="Roboto, Arial, sans-serif">${label(share)}</text><rect x="276" y="77" width="78" height="3" fill="${k("#b9b3a6", "#59584f")}" rx="1"/><rect x="349" y="64" width="8" height="4" fill="#e0b84a" rx="1"/><path d="M355 68v3" stroke="#e0b84a" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(355 74) scale(0.6)"><path d="M0 -4q4.5 5.5 0 8q-4.5 -2.5 0 -8" fill="#3fa7ff"/></g><path d="M364 80l2 -12h12l2 12Z" fill="#ff8a5c"/><path d="M378 71l8 -5M366 68q6 -8 12 0" stroke="#ff8a5c" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <g stroke="${k("#4a90c8", "#8fb8e6")}" stroke-width="1.3" stroke-linecap="round" opacity=".6">${Array.from({ length: 16 }, (_, i) => `<path d="M${222 + ((i * 29) % 205)} ${28 + ((i * 13) % 40)}l-2.5 7"/>`).join("")}</g>${sign(270, 40)}`;
   }
   if (type === "septic") {
-    // The garden cut away beside the house's wall (the banner's wall, as the other tanks' boiler room): the sky, the
-    // lawn and the soil in section, the tank buried in it with its two risers and their lids on the lawn, the inlet pipe
-    // out of the wall and the outlet towards the drain field. Inside, the sludge at the bottom, the liquid above it to
-    // the level (its surface sways), a thin scum on top; the dashed line where it is full turns red once nearly full.
-    const sky = night ? ["#111a28", "#1d2a3c"] : ["#cfe2f1", "#eef5fa"];
-    const [grass, soil, grit] = night ? ["#3f5634", "#3a3128", "#332b23"] : ["#7fa65a", "#a98d6c", "#9a7f60"];
-    const [conc, conc2] = night ? ["#4a4740", "#6b665d"] : ["#d4cfc6", "#a9a399"];
-    const pipe = night ? "#5f666f" : "#8b939c";
-    const [x, y, w, h] = [44, 44, 112, 32];
-    const [ix, iy, iw, ih] = [x + 3, y + 3, w - 6, h - 6];
-    const top = iy + ih * (1 - s);
-    const sludge = iy + ih * (1 - s * 0.38);
-    const [slu, scum] = night ? ["#4f3a26", "#7d7558"] : ["#6e5236", "#c2b48a"];
+    // The garden cut away beside the house: the lawn, the soil in section, the tank buried in it with its two risers and
+    // their lids, the inlet pipe from the house and the outlet towards the drain field. Inside, the sludge at the bottom,
+    // the liquid above it to the level, a thin scum on top; the dashed line where it is full turns red once nearly full.
+    const top = 83 - 32 * s;
+    const sludge = 83 - 32 * s * 0.38;
     const high = share != null && s >= TK_SEPTIC_HIGH;
-    const dots = Array.from({ length: 26 }, (_, k) => `<circle cx="${26 + ((k * 37) % 172)}" cy="${38 + ((k * 13) % 40)}" r=".9" fill="${grit}"/>`).join("");
-    const lids = [62, 128]
-      .map((rx) => `<rect x="${rx}" y="31" width="14" height="${y - 30}" fill="${conc}" stroke="${conc2}" stroke-width="1.2"/><rect x="${rx - 3}" y="29" width="20" height="4" rx="1.5" fill="${night ? "#7b8794" : "#5d6670"}"/>`)
-      .join("");
-    return `<rect width="200" height="80" fill="${wall}"/><g stroke="${joint}" stroke-width=".8">${rows}</g>
-      <defs><linearGradient id="tk${uid}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient>
-      <clipPath id="tk${uid}"><rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" rx="5"/></clipPath></defs>
-      <rect x="22" width="178" height="34" fill="url(#tk${uid}s)"/><rect x="22" y="34" width="178" height="46" fill="${soil}"/>${dots}
-      <rect x="22" y="31" width="178" height="4" fill="${grass}"/><rect x="20" width="3" height="80" fill="${joint}"/>
-      <path d="M20 54 H${x + 2}" stroke="${pipe}" stroke-width="4" fill="none"/><circle cx="20" cy="54" r="3.2" fill="${conc2}"/>
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${conc}" stroke="${conc2}" stroke-width="2"/>
-      <g clip-path="url(#tk${uid})"><rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="${night ? "#2a2824" : "#efeae0"}"/>
-        ${share == null ? "" : `${liquid(ix, iw, top, iy + ih)}<rect x="${ix}" y="${(top - 0.5).toFixed(1)}" width="${iw}" height="2.2" fill="${scum}" opacity=".9"/>
-        <path d="M${ix} ${sludge.toFixed(1)} q${iw / 4} -2 ${iw / 2} 0 t${iw / 2} 0 V${iy + ih} H${ix}Z" fill="${slu}"/>`}
-        <path class="full${high ? " high" : ""}" d="M${ix} ${(iy + ih * 0.08).toFixed(1)} H${ix + iw}" stroke="${high ? "#e5484d" : conc2}" stroke-width="1" stroke-dasharray="3 2"/></g>
-      ${lids}<path d="M${x + w - 2} 50 H200" stroke="${pipe}" stroke-width="4"/>`;
+    return `${stars}${night ? `<circle cx="238" cy="14" r="19.5" fill="${k("#ffdf70", "#dfe8ff")}" opacity="${k("0.26", "0.14")}"/><circle cx="238" cy="14" r="6.5" fill="#f1ecd2"/><g fill="#d6cfae" opacity=".8"><circle cx="236" cy="12.5" r="1.56"/><circle cx="240.2" cy="15.4" r="1.95"/><circle cx="237.4" cy="17.4" r="0.97"/></g>` : `<circle cx="238" cy="14" r="22.5" fill="${k("#ffdf70", "#dfe8ff")}" opacity="${k("0.26", "0.14")}"/><circle cx="238" cy="14" r="7.5" fill="#ffb400"/>`}<g transform="translate(270 14) scale(0.6)"><g fill="${k("#e7f0f9", "#485c7e")}"><circle cx="-17" cy="0" r="7.5"/><circle cx="-8" cy="-7" r="9.5"/><circle cx="5" cy="-10" r="12"/><circle cx="17" cy="-3" r="9"/><circle cx="25" cy="2" r="5.6"/><rect x="-25" y="-2" width="56" height="9.6" rx="4.8"/></g><path d="M-15 -6a9 9 0 0 1 9 -7M-1 -17a11 11 0 0 1 9 -2.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="${k("1", "0.22")}"/><path d="M-7 3a7 7 0 0 1 9 -5M9 4a8 8 0 0 1 9 -6" stroke="${k("#b7cfe6", "#2c3c5b")}" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".75"/></g><path d="M0 38Q120 28 240 34T430 30V60H0Z" fill="${k("#b9e0a4", "#24524a")}"/><g transform="translate(224 42) scale(0.75)"><ellipse cx="0" cy="0" rx="13" ry="2" fill="#0b2239" opacity=".2"/><path d="M-1.8 0L-1.2 -17H1.2L1.8 0Z" fill="${k("#6e4027", "#4a3020")}"/><g fill="${k("#8cbf34", "#305b3d")}"><circle cx="-8" cy="-22" r="8"/><circle cx="8" cy="-21" r="8.5"/><circle cx="-4" cy="-31" r="9"/><circle cx="6" cy="-32" r="8"/><circle cx="0" cy="-24" r="9"/></g><path d="M0 -14V-28M0 -20L-5 -25M0 -22L5 -27" stroke="${k("#6e4027", "#4a3020")}" stroke-width="1.3" stroke-linecap="round"/><g fill="none" stroke="${k("#d3ea7a", "#5c8f60")}" stroke-width="1.2" stroke-linecap="round" opacity=".8"><path d="M-10 -34a7 7 0 0 1 5 -4.5M3 -38a6 6 0 0 1 6 0M-14 -25a6 6 0 0 1 2 -3"/></g></g><rect x="376" y="8" width="54" height="36" fill="${k("#f8e7c9", "#5d5545")}"/><rect x="384" y="20" width="12" height="12" fill="${k("#bfe2f7", "#ffd86b")}" rx="0.6" stroke="#fff" stroke-width="1.6"/><path d="M390 20V32M384 26H396" stroke="#fff" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="406" y="20" width="11" height="24" fill="${k("#3f8f86", "#28584f")}" rx="1"/><rect x="200" y="42" width="230" height="5" fill="${k("#6fbf4b", "#2a5f3d")}"/><rect x="200" y="47" width="230" height="43" fill="${k("#a9784c", "#4a3524")}"/><rect x="200" y="68" width="230" height="22" fill="${k("#8f623c", "#3a2a1d")}"/>
+      <ellipse cx="214" cy="58" rx="5" ry="2.6" fill="${k("#c39d78", "#5f4732")}"/><ellipse cx="232" cy="76" rx="5" ry="2.6" fill="${k("#c39d78", "#5f4732")}"/><ellipse cx="256" cy="60" rx="5" ry="2.6" fill="${k("#c39d78", "#5f4732")}"/><ellipse cx="372" cy="80" rx="5" ry="2.6" fill="${k("#c39d78", "#5f4732")}"/><ellipse cx="398" cy="70" rx="5" ry="2.6" fill="${k("#c39d78", "#5f4732")}"/><ellipse cx="420" cy="60" rx="5" ry="2.6" fill="${k("#c39d78", "#5f4732")}"/><ellipse cx="246" cy="86" rx="5" ry="2.6" fill="${k("#c39d78", "#5f4732")}"/><path d="M412 44V55H356" stroke="${k("#dfe6ec", "#98a4b3")}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M280 60H256" stroke="${k("#dfe6ec", "#98a4b3")}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M254 60H222" stroke="${k("#dfe6ec", "#98a4b3")}" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/><rect x="280" y="48" width="76" height="38" fill="${k("#cfd6dc", "#7b8797")}" rx="4" stroke="#8b98a8" stroke-width="1.6"/>
+      <defs><clipPath id="tk${uid}"><rect x="283" y="51" width="70" height="32" rx="2"/></clipPath></defs>
+      <g clip-path="url(#tk${uid})"><rect x="283" y="51" width="70" height="32" fill="${k("#f3f5f7", "#2b333d")}"/>${
+        share == null
+          ? ""
+          : `${liquid(283, 70, top, 83, "#9aa865")}<rect x="283" y="${(top - 0.5).toFixed(1)}" width="70" height="2" fill="${k("#c2b48a", "#7d7558")}"/><path d="M283 ${sludge.toFixed(1)}q17.5 -2 35 0t35 0V84H283Z" fill="#6b6a3a"/>`
+      }<rect x="317" y="54" width="3" height="21" fill="${k("#cfd6dc", "#7b8797")}"/><path class="full${high ? " high" : ""}" d="M283 53.6H353" stroke="${high ? "#e5484d" : "#8b98a8"}" stroke-width="1.2" stroke-dasharray="3 2"/></g>
+      <rect x="294" y="43" width="14" height="8" fill="#8b98a8"/><rect x="292" y="40" width="18" height="4" fill="#4f9d62" rx="1.5"/><rect x="332" y="43" width="14" height="8" fill="#8b98a8"/><rect x="330" y="40" width="18" height="4" fill="#4f9d62" rx="1.5"/><rect x="302" y="62" width="32" height="13" fill="${k("#fff", "#24303d")}" rx="4" opacity=".94"/><text x="318" y="71.5" text-anchor="middle" font-size="9" font-weight="700" fill="${k("#4f5a1f", "#d6e39a")}" font-family="Roboto, Arial, sans-serif">${label(share)}</text><path d="M266 42v-4" stroke="${k("#4d9438", "#3d7a55")}" stroke-width=".8"/><circle cx="266" cy="37.4" r="1.5" fill="#ff6f91" opacity="${k("1", "0.6")}"/><circle cx="266" cy="37.4" r=".55" fill="#fff3b0"/><path d="M272 42v-4" stroke="${k("#4d9438", "#3d7a55")}" stroke-width=".8"/><circle cx="272" cy="37.4" r="1.5" fill="#ffd166" opacity="${k("1", "0.6")}"/><circle cx="272" cy="37.4" r=".55" fill="#fff3b0"/><path d="M362 42v-4" stroke="${k("#4d9438", "#3d7a55")}" stroke-width=".8"/><circle cx="362" cy="37.4" r="1.5" fill="#ff6f91" opacity="${k("1", "0.6")}"/><circle cx="362" cy="37.4" r=".55" fill="#fff3b0"/>`;
   }
-  // Heating oil and propane: the tank lying on its two feet, its filler cap and its gauge.
-  const [x, y, w, h] = [50, 22, 96, 46];
-  const [ix, iy, iw, ih] = [x + 2, y + 2, w - 4, h - 4];
-  const top = iy + ih * (1 - s);
-  const angle = -120 + 240 * s;
-  return `${room}
-    <rect x="66" y="66" width="6" height="14" fill="#7b8794"/><rect x="124" y="66" width="6" height="14" fill="#7b8794"/>
-    <defs><clipPath id="tk${uid}"><rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" rx="${ih / 2}"/></clipPath></defs>
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${body[0]}" stroke="${body[1]}" stroke-width="2"/>
-    <g clip-path="url(#tk${uid})">${liquid(ix, iw, top, iy + ih)}</g>
-    <rect x="${x + 40}" y="${y - 8}" width="16" height="9" rx="2" fill="${body[1]}"/>
-    <circle cx="${x + 48}" cy="${y + 23}" r="9" fill="${night ? "#2c3034" : "#fff"}" stroke="${body[1]}"/>
-    <path d="M${x + 48} ${y + 23} v-7" stroke="#e8590c" stroke-width="2" stroke-linecap="round" transform="rotate(${angle.toFixed(1)} ${x + 48} ${y + 23})"/>`;
+  if (type === "propane") {
+    // The tank in the garden behind its fence, its gauge at the level, the yellow gas pipe to the house.
+    return `${stars}${night ? `<circle cx="236" cy="17" r="19.5" fill="${k("#ffdf70", "#dfe8ff")}" opacity="${k("0.26", "0.14")}"/><circle cx="236" cy="17" r="6.5" fill="#f1ecd2"/><g fill="#d6cfae" opacity=".8"><circle cx="234" cy="15.5" r="1.56"/><circle cx="238.2" cy="18.4" r="1.95"/><circle cx="235.4" cy="20.4" r="0.97"/></g>` : `<circle cx="236" cy="17" r="22.5" fill="${k("#ffdf70", "#dfe8ff")}" opacity="${k("0.26", "0.14")}"/><circle cx="236" cy="17" r="7.5" fill="#ffb400"/>`}<g transform="translate(272 18) scale(0.75)"><g fill="${k("#e7f0f9", "#485c7e")}"><circle cx="-17" cy="0" r="7.5"/><circle cx="-8" cy="-7" r="9.5"/><circle cx="5" cy="-10" r="12"/><circle cx="17" cy="-3" r="9"/><circle cx="25" cy="2" r="5.6"/><rect x="-25" y="-2" width="56" height="9.6" rx="4.8"/></g><path d="M-15 -6a9 9 0 0 1 9 -7M-1 -17a11 11 0 0 1 9 -2.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="${k("1", "0.22")}"/><path d="M-7 3a7 7 0 0 1 9 -5M9 4a8 8 0 0 1 9 -6" stroke="${k("#b7cfe6", "#2c3c5b")}" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".75"/></g><g transform="translate(350 14) scale(0.55)"><g fill="${k("#e7f0f9", "#485c7e")}"><circle cx="-17" cy="0" r="7.5"/><circle cx="-8" cy="-7" r="9.5"/><circle cx="5" cy="-10" r="12"/><circle cx="17" cy="-3" r="9"/><circle cx="25" cy="2" r="5.6"/><rect x="-25" y="-2" width="56" height="9.6" rx="4.8"/></g><path d="M-15 -6a9 9 0 0 1 9 -7M-1 -17a11 11 0 0 1 9 -2.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="${k("1", "0.22")}"/><path d="M-7 3a7 7 0 0 1 9 -5M9 4a8 8 0 0 1 9 -6" stroke="${k("#b7cfe6", "#2c3c5b")}" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".75"/></g><path d="M0 74Q70 62 140 68T268 56T372 58T430 52V90H0Z" fill="${k("#b2daa4", "#214250")}"/><path d="M0 82Q110 74 200 76T330 70T430 73V90H0Z" fill="${k("#85c366", "#1e4536")}"/><g transform="translate(206 80) scale(1.2)" fill="${k("#73b22f", "#2b5539")}"><circle cx="-6" cy="-3.5" r="4.5"/><circle cx="0" cy="-6" r="5.5"/><circle cx="6.5" cy="-4" r="5"/><rect x="-10.5" y="-4" width="22" height="4" rx="2"/></g><g transform="translate(226 80) scale(1.2)" fill="${k("#73b22f", "#2b5539")}"><circle cx="-6" cy="-3.5" r="4.5"/><circle cx="0" cy="-6" r="5.5"/><circle cx="6.5" cy="-4" r="5"/><rect x="-10.5" y="-4" width="22" height="4" rx="2"/></g><g transform="translate(246 80) scale(1.2)" fill="${k("#73b22f", "#2b5539")}"><circle cx="-6" cy="-3.5" r="4.5"/><circle cx="0" cy="-6" r="5.5"/><circle cx="6.5" cy="-4" r="5"/><rect x="-10.5" y="-4" width="22" height="4" rx="2"/></g><rect x="262" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><rect x="271" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><rect x="280" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><rect x="289" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><rect x="298" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><rect x="307" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><rect x="316" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><rect x="325" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><rect x="334" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><rect x="343" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><rect x="352" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><rect x="361" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><rect x="370" y="40" width="6.5" height="40" fill="${k("#c99a68", "#5b4636")}" rx="0.6"/><path d="M260 48H380M260 70H380" stroke="${k("#a57a4e", "#43342a")}" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="318" cy="80" rx="48" ry="2" fill="#000" opacity=".22"/><rect x="286" y="68" width="9" height="12" fill="#8b98a8"/><rect x="341" y="68" width="9" height="12" fill="#8b98a8"/><rect x="270" y="34" width="96" height="38" fill="${k("#e7ecf0", "#95a0af")}" rx="19" stroke="#9fabb7" stroke-width="1.5"/><rect x="274" y="38" width="88" height="30" fill="${k("#eef4f9", "#5d6b7c")}" rx="15" stroke="${k("#b6c1cd", "#49566a")}"/>
+      <defs><clipPath id="tk${uid}"><rect x="274" y="38" width="88" height="30" rx="15"/></clipPath></defs><g clip-path="url(#tk${uid})">${liquid(274, 88, 68 - 30 * s, 68, "#5fa8e0")}</g>
+      <path d="M282 42q6 -3 16 -3" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="309" y="28" width="18" height="7" fill="#2f8f5a" rx="2"/><circle cx="318" cy="53" r="9.5" fill="#fff" stroke="#59636f" stroke-width="1.3"/>${needle(318, 53)}${warn ? `<path d="M340 46l8 14h-16Z" fill="#ffc531" stroke="#33302a" stroke-width="1.2" stroke-linejoin="round"/><path d="M340 51v4M340 57.5v.1" stroke="#33302a" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` : ""}<rect x="392" y="14" width="38" height="66" fill="${k("#f6e9d3", "#4e5561")}"/><path d="M386 16L430 -2V10L392 18Z" fill="${k("#b9553a", "#5f3226")}"/><rect x="402" y="28" width="18" height="18" fill="${k("#bfe2f7", "#ffd86b")}" rx="0.6" stroke="#fff" stroke-width="1.6"/><path d="M411 28V46M402 37H420" stroke="#fff" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M366 60H386V66H396" stroke="#e0a82b" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="394" y="60" width="9" height="12" fill="${k("#dfe5ea", "#8b95a3")}" rx="1" stroke="#9fabb7" stroke-width=".7"/><path d="M262 81v-4" stroke="${k("#4d9438", "#3d7a55")}" stroke-width=".8"/><circle cx="262" cy="76.4" r="1.5" fill="#ff6f91" opacity="${k("1", "0.6")}"/><circle cx="262" cy="76.4" r=".55" fill="#fff3b0"/><path d="M376 81v-4" stroke="${k("#4d9438", "#3d7a55")}" stroke-width=".8"/><circle cx="376" cy="76.4" r="1.5" fill="#ffd166" opacity="${k("1", "0.6")}"/><circle cx="376" cy="76.4" r=".55" fill="#fff3b0"/><path d="M382 81v-4" stroke="${k("#4d9438", "#3d7a55")}" stroke-width=".8"/><circle cx="382" cy="76.4" r="1.5" fill="#ff6f91" opacity="${k("1", "0.6")}"/><circle cx="382" cy="76.4" r=".55" fill="#fff3b0"/>`;
+  }
+  // Heating oil: the cellar, the tank lying on its two feet, its filler cap and its gauge, the boiler.
+  return `<rect x="228" y="22" width="46" height="3" fill="${k("#a87447", "#6b4d35")}" rx="1"/><rect x="228" y="46" width="46" height="3" fill="${k("#a87447", "#6b4d35")}" rx="1"/><rect x="231" y="10" width="8" height="12" fill="#e2574c" rx="2" opacity=".9"/><rect x="231" y="8" width="8" height="3" fill="#59636f" rx="0.8"/><rect x="241" y="10" width="8" height="12" fill="#f2b03d" rx="2" opacity=".9"/><rect x="241" y="8" width="8" height="3" fill="#59636f" rx="0.8"/><rect x="251" y="10" width="8" height="12" fill="#6bb04f" rx="2" opacity=".9"/><rect x="251" y="8" width="8" height="3" fill="#59636f" rx="0.8"/><rect x="261" y="10" width="8" height="12" fill="#e08a3c" rx="2" opacity=".9"/><rect x="261" y="8" width="8" height="3" fill="#59636f" rx="0.8"/><path d="M232 46V36l2 -3v-5h3v5l2 3v10Z" fill="#5b8a4a"/><path d="M242 46V36l2 -3v-5h3v5l2 3v10Z" fill="#7a3b4a"/><path d="M252 46V36l2 -3v-5h3v5l2 3v10Z" fill="#5b8a4a"/><path d="M262 46V36l2 -3v-5h3v5l2 3v10Z" fill="#7a3b4a"/><ellipse cx="331" cy="80" rx="46" ry="2" fill="#000" opacity=".2"/><rect x="300" y="68" width="7" height="12" fill="#6b7786"/><rect x="355" y="68" width="7" height="12" fill="#6b7786"/><rect x="286" y="24" width="90" height="46" fill="${k("#eef3f7", "#c4cdd8")}" rx="22"/>
+    <defs><clipPath id="tk${uid}"><rect x="287" y="25" width="88" height="44" rx="21"/></clipPath></defs><g clip-path="url(#tk${uid})">${liquid(287, 88, 69 - 44 * s, 69, "#e08a2b")}</g>
+    <rect x="286" y="24" width="90" height="46" fill="none" rx="22" stroke="#8b98a8" stroke-width="2.4"/><path d="M298 33q6 -5 16 -5" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="323" y="18" width="16" height="7" fill="#8b98a8" rx="1.5"/><circle cx="331" cy="47" r="9" fill="#fff" stroke="#8b98a8" stroke-width="1.3"/>${needle(331, 47)}<path d="M376 60H388V66H392" stroke="#c0703a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="392" y="30" width="30" height="50" fill="#ca4332" rx="3"/><rect x="397" y="36" width="20" height="9" fill="#24303d" rx="1"/><path d="M400 40.5h14" stroke="#ffb48a" stroke-width="2.4" stroke-dasharray="3 1.5"/><rect x="398" y="54" width="18" height="14" fill="#1c1411" rx="1.5"/><path d="M402 68q-1 -6 4 -10q0 4 3 5q3 2 2 5Z" fill="#ff9d2e"/><path d="M407 30V0" stroke="#8b98a8" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="407" cy="60" rx="24" ry="20" fill="#ff9d4a" opacity="0.12"/>${sign(280, 20)}`;
+};
+
+// The picture fades in right of the header's text, whatever its length and the card's width: --sf0 and --sf1 are where
+// the fade starts and ends in the picture. `limit`: the share of the picture the text may cover at most.
+const fitScene = (root, text, limit) => {
+  const banner = root?.querySelector?.(".banner");
+  const box = banner?.querySelector?.(".room")?.getBoundingClientRect?.();
+  if (!box?.width || !banner.style?.setProperty) return;
+  let end = 0;
+  for (const n of banner.querySelectorAll(text)) {
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    end = Math.max(end, Math.min(n.getBoundingClientRect().right, range.getBoundingClientRect().right));
+  }
+  const from = Math.round(Math.min(Math.max(end - box.left - 4, 0), box.width * limit));
+  banner.style.setProperty("--sf0", `${from}px`);
+  banner.style.setProperty("--sf1", `${from + Math.round(box.width * 0.15)}px`);
 };
 
 // The status pill's place, decided by measurement after each render and each new width (the same rule on every
@@ -598,21 +564,21 @@ class TankCard extends RcCard {
     return this._uid;
   }
 
-  // The illustrated header: the badge (the type's icon, in the state's colour), the title and `sub` on the wall at the
-  // left, the tank at the right, a 10 px concrete strip edge to edge. `ring`: the mini card's level around the badge.
+  // The illustrated header: the badge (the type's icon, in the state's colour), the title and `sub` on the wall or the
+  // sky at the left, the tank at the right, a 10 px floor strip edge to edge. `ring`: the mini card's level around the badge.
   _banner(m, sub, ring = "", pill = "") {
     const c = this._config;
     const nav = c.navigation_path;
     const night = this._night();
-    const scene = tkScene({ night, share: m.share, type: m.type, animate: this._animate(), uid: this._id(), bottles: m.bottles });
+    const scene = tkScene({ night, share: m.share, type: m.type, animate: this._animate(), uid: this._id(), bottles: m.bottles, warn: ["order_now", "empty", "low"].includes(m.state) });
     const chip = pill ? `<span class="bpill" title="${rcEsc(pill)}" aria-label="${rcEsc(pill)}"><span class="bdot"></span><span class="bpt">${rcEsc(pill)}</span></span>` : "";
     return `
-      <div class="banner${night ? " night" : ""}">
+      <div class="banner t-${m.type}${night ? " night" : ""}">
         <div class="head${nav ? " nav" : ""}"${nav ? ' role="link" tabindex="0"' : ""}>
           <div class="badge">${ring}<ha-icon icon="${TK_ICONS[m.type]}"></ha-icon></div>
           <div class="tt"><div class="trow"><div class="title">${rcEsc(m.name)}</div>${chip}</div>${sub}</div>
         </div>
-        <svg class="room" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${scene}</svg>
+        <svg class="room" viewBox="200 0 230 ${m.type === "septic" ? 90 : 80}" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${scene}</svg>
         <div class="ground"></div>
       </div>`;
   }
@@ -623,6 +589,7 @@ class TankCard extends RcCard {
       const banner = row.closest(".banner");
       tkPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
     }
+    fitScene(this.shadowRoot, ".head :is(.title, .subt, .bpill, .r)", 0.55);
   }
 
   _pct(m) {
@@ -958,9 +925,10 @@ class TankCard extends RcCard {
     }
     /* Illustrated header (banner): 90 px, edge to edge, the title on the boiler room's wall, the tank at the right,
        a 10 px concrete strip at the bottom. The badge's icon is in the state's colour, grey when idle, by day and night. */
-    .banner { position: relative; display: flex; height: 90px; margin: -12px -12px 0; overflow: hidden; background: #efe9df;
+    .banner { position: relative; display: flex; height: 90px; margin: -12px -12px 0; overflow: hidden;
+              background: repeating-linear-gradient(rgba(120,90,50,.12) 0 1px, transparent 1px 8px), conic-gradient(at 1px 8px, transparent 75%, rgba(120,90,50,.12) 0) 0 0 / 20px 16px, conic-gradient(at 1px 8px, transparent 75%, rgba(120,90,50,.12) 0) 10px 8px / 20px 16px, linear-gradient(#e6dccb, #cbbda5);
               --bt: #0d2a45; --bs: #3b5b78; --ic: color-mix(in srgb, var(--c) 85%, #10283f); --sw: min(200px, 56%); }
-    .banner.night { background: #2c3034; --bt: #fff; --bs: rgba(255,255,255,.78); --ic: color-mix(in srgb, var(--c) 72%, #fff); }
+    .banner.night { background: repeating-linear-gradient(rgba(0,0,0,.18) 0 1px, transparent 1px 8px), conic-gradient(at 1px 8px, transparent 75%, rgba(0,0,0,.18) 0) 0 0 / 20px 16px, conic-gradient(at 1px 8px, transparent 75%, rgba(0,0,0,.18) 0) 10px 8px / 20px 16px, linear-gradient(#3a342b, #2b2620); --bt: #fff; --bs: rgba(255,255,255,.78); --ic: color-mix(in srgb, var(--c) 72%, #fff); }
     .lvl-offline .banner, .lvl-none .banner { --ic: #6b7680; }
     .lvl-offline .banner.night, .lvl-none .banner.night { --ic: #a7b0b8; }
     .banner .head { position: relative; z-index: 1; flex: 1; min-width: 0; height: 80px; box-sizing: border-box;
@@ -970,9 +938,23 @@ class TankCard extends RcCard {
     .banner.night .badge { background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
     .banner .title { color: var(--bt); }
     .banner .subt { color: var(--bs); font-size: 13px; }
-    .banner .room { position: absolute; right: 0; bottom: 10px; width: var(--sw); height: calc(80px * var(--sk, 1)); }
-    .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: #9aa1a9; box-shadow: inset 0 2px 0 #b5bbc2; }
-    .banner.night .ground { background: #1f2329; box-shadow: inset 0 2px 0 #3a4048; }
+    /* The place of each type: the cellar's bricks (above), the boiler room's planks, or the garden's sky. */
+    .banner.t-pellets { background: repeating-linear-gradient(90deg, rgba(120,90,50,.2) 0 1px, transparent 1px 16px), linear-gradient(#f3e9da, #dcc9a8); }
+    .banner.t-pellets.night { background: repeating-linear-gradient(90deg, rgba(0,0,0,.25) 0 1px, transparent 1px 16px), linear-gradient(#332d25, #443a2e); }
+    .banner:is(.t-propane, .t-bottles, .t-septic) { background: linear-gradient(#e3f2fd, #9fd0f5); }
+    .banner.t-water { background: linear-gradient(#e3ebf3, #b9cadb); }
+    .banner.night:is(.t-propane, .t-bottles, .t-septic, .t-water) { background: linear-gradient(#14233f, #294468); }
+    /* --sw is the width the text leaves the picture, which fades in after it; --sk its scale. */
+    .banner .room { position: absolute; right: 0; bottom: 10px; width: calc(230px * var(--sk, 1)); height: calc(80px * var(--sk, 1)); overflow: hidden;
+                    -webkit-mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px), #000 calc(100% - var(--sf2, 0px)), transparent); mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px), #000 calc(100% - var(--sf2, 0px)), transparent); }
+    .banner.t-septic .room { bottom: 0; height: calc(90px * var(--sk, 1)); }
+    .banner:has(.zoom) .room { right: 26px; --sf2: 14px; }
+    .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: linear-gradient(#8f8a80, #8f8a80) 0 0 / 100% 1px no-repeat, linear-gradient(#a9a397, #99938a); }
+    .banner.night .ground { background: linear-gradient(#4b463d, #4b463d) 0 0 / 100% 1px no-repeat, linear-gradient(#3b372f, #2f2b25); }
+    .banner:is(.t-propane, .t-water) .ground { background: repeating-linear-gradient(90deg, #6fbf4b 0 22px, #5fb03e 22px 44px); }
+    .banner.night:is(.t-propane, .t-water) .ground { background: repeating-linear-gradient(90deg, #2a5f3d 0 22px, #245433 22px 44px); }
+    .banner.t-septic .ground { background: #8f623c; }
+    .banner.night.t-septic .ground { background: #3a2a1d; }
     /* The mini card's expand / collapse button: 24 px, frosted, 5 px from the banner's top right corner. */
     .banner .zoom { position: absolute; z-index: 2; top: 5px; right: 5px; width: 24px; height: 24px; margin: 0; color: #33506b;
                     background: rgba(255,255,255,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); backdrop-filter: blur(4px); }
@@ -1011,9 +993,9 @@ class TankCard extends RcCard {
     ha-card.bn { padding: 0; }
     ha-card.bn > .banner { margin: 0; --sw: min(200px, 46%); }
     /* Narrower cards: the room is drawn smaller (75 %, 62 %, then 50 % of its height, its left part cropped). */
-    @container (max-width: 420px) { .banner, ha-card.bn > .banner { --sw: 150px; --sk: .75; } }
-    @container (max-width: 340px) { .banner, ha-card.bn > .banner { --sw: 112px; --sk: .62; } .banner .room .win, .banner .subt .sq { display: none; } }
-    @container (max-width: 260px) { .banner, ha-card.bn > .banner { --sw: 70px; --sk: .5; } }
+    @container (max-width: 420px) { .banner, ha-card.bn > .banner { --sw: 150px; } }
+    @container (max-width: 340px) { .banner, ha-card.bn > .banner { --sw: 112px; --sk: .75; } .banner .subt .sq { display: none; } }
+    @container (max-width: 260px) { .banner, ha-card.bn > .banner { --sw: 70px; --sk: .55; } }
     /* The chips that do not fit wrap to a second line, hidden: never a chip cut to "R…". */
     .banner .rs { display: flex; flex-wrap: wrap; gap: 4px; height: 20px; margin: 3px 0 0 -2px; min-width: 0; overflow: hidden; }
     .banner .r { flex: none; line-height: 20px; padding: 0 7px; color: var(--bt); background: rgba(255,255,255,.62); }

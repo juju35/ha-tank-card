@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 - 2026-12-22
+
+### Features
+- The illustrated header is redrawn for each type of tank, day and night: heating oil in a cellar beside its boiler, propane in the garden, rainwater under the gutter with its sight glass, pellets in a silo feeding the stove, gas bottles on the terrace, a septic tank buried in the garden.
+- The level, the gauge's needle, the changeover valve and the « full » line follow the sensors as before; the share is written on the tank, and a warning sign shows when it is time to order.
+- The picture fades in right of the text, whatever the length of the title and the width of the card.
+
 ## 1.2.0 - 2026-12-20
 
 ### Features
