@@ -788,12 +788,10 @@ class TankCard extends RcCard {
           </div>`;
     const dk = this._dark() ? " dk" : "";
     if (m.none || m.state === "offline" || m.state === "no_emptied") {
-      this._paint(m.state, `${head}<div class="box hint">${rcEsc(this._t(m.none ? "no_tank" : m.state === "no_emptied" ? "no_emptied" : "st_offline"))}</div>${m.state === "no_emptied" ? this._actions(m) : ""}`, "", dk);
-      this._fitPill();
+      if (this._paint(m.state, `${head}<div class="box hint">${rcEsc(this._t(m.none ? "no_tank" : m.state === "no_emptied" ? "no_emptied" : "st_offline"))}</div>${m.state === "no_emptied" ? this._actions(m) : ""}`, "", dk)) this._fitPill();
       return;
     }
-    this._paint(m.state, head + this._big(m) + this._runway(m) + this._tileRow(m) + this._history(m) + this._actions(m), "", dk);
-    this._fitPill();
+    if (this._paint(m.state, head + this._big(m) + this._runway(m) + this._tileRow(m) + this._history(m) + this._actions(m), "", dk)) this._fitPill();
   }
 
   _bindAfter(root) {
@@ -1097,9 +1095,10 @@ class TankMiniCard extends rcMini(
     const c = this._config;
     // `illustration: false`: the plain mini card, like the full card's plain header, the ring around its badge.
     const banner = c.illustration !== false;
-    if (banner)
-      this._fill(`lvl-${m.state} bn${sp ? " tsp" : ""}${this._dark() ? " dk" : ""}`, this._banner(m, sp ? spSub : chips ? `<div class="rs">${chips}</div>` : "", ring, m.none ? "" : status));
-    else this._paintMini({ level: m.state, icon: TK_ICONS[m.type], status: m.none ? "" : status, chips, cls: this._dark() ? " dk" : "", ring, bindChips: false, title: m.name });
+    const drawn = banner
+      ? this._fill(`lvl-${m.state} bn${sp ? " tsp" : ""}${this._dark() ? " dk" : ""}`, this._banner(m, sp ? spSub : chips ? `<div class="rs">${chips}</div>` : "", ring, m.none ? "" : status))
+      : this._paintMini({ level: m.state, icon: TK_ICONS[m.type], status: m.none ? "" : status, chips, cls: this._dark() ? " dk" : "", ring, bindChips: false, title: m.name });
+    if (!drawn) return;
     const root = this.shadowRoot;
     if (banner && c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
     for (const el of root.querySelectorAll(".r[data-id]")) if (el.dataset.id) el.addEventListener("click", () => rcMoreInfo(this, el.dataset.id));
