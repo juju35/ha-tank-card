@@ -806,8 +806,8 @@ class TankCard extends RcCard {
   }
 
   _bindAfter(root) {
-    for (const b of root.querySelectorAll("[data-id]") || []) b.addEventListener("click", () => rcMoreInfo(this, b.dataset.id));
-    for (const b of root.querySelectorAll(".act[data-act]") || []) b.addEventListener("click", () => this._act(b.dataset.act));
+    for (const b of root.querySelectorAll("[data-id]") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.id));
+    for (const b of root.querySelectorAll(".act[data-act]") || []) rcOn(b, "click", () => this._act(b.dataset.act));
   }
 
   // "Tank emptied": an input_datetime set to today (Home Assistant's day), a button pressed; "Book the emptying": the
@@ -1112,7 +1112,7 @@ class TankMiniCard extends rcMini(
     if (!drawn) return;
     const root = this.shadowRoot;
     if (banner && c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
-    for (const el of root.querySelectorAll(".r[data-id]")) if (el.dataset.id) el.addEventListener("click", () => rcMoreInfo(this, el.dataset.id));
+    for (const el of root.querySelectorAll(".r[data-id]")) if (el.dataset.id) rcOn(el, "click", () => rcMoreInfo(this, el.dataset.id));
     this._fitPill();
   }
 }
