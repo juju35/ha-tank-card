@@ -168,7 +168,7 @@ capacity: 500
 | `show_history` | boolean | `true` | The last 30 days |
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
 | `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
-| `animations` | boolean | `true` | Both: the liquid's surface sways |
+| `animations` | boolean | `true` | Both: the liquid's surface sways. `false` stops everything that moves in this card, its transitions too |
 | `zoom` | boolean | `true` | Mini card: the zoom button |
 | `language` | string | Home Assistant's | Advanced: one of the [languages](#translations) |
 
